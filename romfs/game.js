@@ -2221,6 +2221,7 @@ function step(dx, dy) {
 addEventListener('keydown', e => {
   if (ui.mode !== 'map') return;
   const k = e.key.toLowerCase();
+  if (IS3DS && k.indexOf('arrow') === 0) return;
   const m = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] }[k];
   if (m) { e.preventDefault(); ui.path = null; ui.cam = null; step(m[0], m[1]); render(); }
   else if (k === 'e') { Rules.endTurn(); render(); }
@@ -2988,6 +2989,25 @@ render = function () { if (ui.mode === 'book') { musicFor(0); drawBookTop(); dra
 addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (ui.mode === 'book' && (k === 'escape' || k === 'o')) { closeBook(); render(); } });
 try { globalThis.__v55 = { BOOK, openBook, closeBook, bookToggle, bookOf, availSp, castV55, NEW55, drawBookTop, drawBookBottom }; } catch (e) {}
 
+
+/* ================= v58: 3DS-knoppen als snelkoppelingen (alleen op de kaart / in het kasteel, niet in gevechten) ================= */
+addEventListener('keydown', e => {
+  const k = (e.key || '').toLowerCase();
+  if (ui.mode === 'book' && k === 'backspace') { closeBook(); render(); return; }
+  if (ui.mode === 'options' && k === 'backspace') { closeOptions(); render(); return; }
+  if (ui.mode === 'sound' && k === 'backspace') { closeSound(); render(); return; }
+  if (ui.mode !== 'map' || ui.walking || (ui.panel !== 'walk' && ui.panel !== 'castle' && ui.panel !== 'items')) return;
+  if (ui.panel === 'items') { if (k === 'backspace') { ui.panel = (Rules.onCastle() || ui.remote) ? 'castle' : 'walk'; ui.sel = null; render(); } return; }
+  if (!IS3DS && k.indexOf('arrow') === 0) return;
+  const here = Rules.onCastle();
+  if (k === 'arrowup') { ui.remote = !here; ui.panel = 'castle'; ui.tab = 'hero'; ui.path = null; }
+  else if (k === 'arrowdown') { ui.remote = !here; ui.panel = 'castle'; ui.tab = here ? 'units' : 'build'; ui.path = null; }
+  else if (k === 'arrowleft') { openBook(); }
+  else if (k === 'arrowright') { ui.panel = 'walk'; }
+  else if (k === 'backspace') { if (ui.panel === 'castle') ui.panel = 'walk'; else return; }
+  else return;
+  render();
+});
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
