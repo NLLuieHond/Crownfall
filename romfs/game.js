@@ -2872,11 +2872,19 @@ Battle.cast = function (x, y) {
 };
 Battle.castAll = function (id) { if (id === 'chain') return castV55.call(this, id, null); return _castAll55.call(this, id); };
 /* --- spreukenmenu: ster bij de unieke spreuk --- */
-const _dsm55 = drawSpellMenu;
 drawSpellMenu = function (H, b, mine) {
-  _dsm55(H, b, mine);
-  const n = heroSpells(H).length - 1, x = 12 + (n % 2) * 150, y = 30 + ((n / 2) | 0) * 44;
-  txt(bc, '★', x + 8, y + 14, 11, '#ffd84a', 'center', 700);
+  const all = heroSpells(H);
+  bc.fillStyle = 'rgba(14,4,6,1)'; bc.fillRect(8, 10, 304, 196); bc.strokeStyle = GOLD2; bc.lineWidth = 1; bc.strokeRect(8.5, 10.5, 303, 195);
+  txt(bc, 'Kies een spreuk', 18, 21, 13, '#f2d27a', 'left', 700); txt(bc, 'Nog ' + castLeft(b) + ' te doen', 302, 21, 12, '#9ec8ff', 'right', 700);
+  all.forEach((id, i) => {
+    const sp = SPELLS[id], y = 30 + i * 35, ok = mine && !b.castUsed && H.sp >= sp.c, uni = i === all.length - 1;
+    button('', 14, y, 292, 32, () => { if (sp.all) Battle.castAll(id); else b.sel = id; }, ok);
+    bc.fillStyle = ok ? '#4a1016' : '#241012'; bc.fillRect(14, y, 292, 32); bc.strokeStyle = uni ? '#ffd84a' : GOLD2; bc.lineWidth = 1; bc.strokeRect(14.5, y + .5, 291, 31);
+    txt(bc, (uni ? '★ ' : '') + sp.n, 22, y + 12, 13, ok ? (uni ? '#ffe27a' : '#fff') : '#8a7f68', 'left', 700);
+    txt(bc, 'mana ' + sp.c, 298, y + 12, 12, ok ? '#9ec8ff' : '#6d7a90', 'right', 700);
+    txt(bc, sp.desc || '', 22, y + 26, 11, ok ? '#f2d27a' : '#7a6f58', 'left', 'italic 600');
+  });
+  button('Terug', 8, 210, 304, 24, () => { b.menu = false; }, true);
 };
 /* --- tekenen: nieuwe effecten --- */
 const _fxDraw55 = fxDraw;
