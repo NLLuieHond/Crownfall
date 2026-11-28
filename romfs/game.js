@@ -100,7 +100,7 @@ const Rules = {
   recruit(id) {
     const s = this.s, u = UNITS[id];
     if (!this.onCastle()) return;
-    if (u.req && !s.built[u.req]) { s.msg = 'Bouw eerst: ' + BUILD[u.req].name + '.'; return; }
+    if (u.req && !bltL(u.req)) { s.msg = 'Bouw eerst: ' + BUILD[u.req].name + '.'; return; }
     if (s.stock[id] < 1) { s.msg = 'Geen ' + u.name.toLowerCase() + (pFac() === 'dark' ? 's' : 'en') + ' meer beschikbaar.'; return; }
     if (s.gold < u.cost) { s.msg = 'Te weinig goud.'; return; }
     s.gold -= u.cost; s.stock[id]--; s.army[id]++;
@@ -117,7 +117,7 @@ const Rules = {
   upgrade(id) {
     const s = this.s, U = UPG[id]; if (!this.onCastle() || !U) return;
     if (s.up[id]) { s.msg = 'Al verbeterd.'; return; }
-    if (!s.built[U.req]) { s.msg = 'Bouw eerst: ' + BUILD[U.req].name + '.'; return; }
+    if (!bltL(U.req)) { s.msg = 'Bouw eerst: ' + BUILD[U.req].name + '.'; return; }
     if (!canPay(U.c)) { s.msg = 'Te weinig grondstoffen: ' + costText(U.c) + '.'; return; }
     pay(U.c); s.up[id] = 1; applyUps(); s.msg = U.name + ' ontwikkeld! Je hele leger van dit type is verbeterd.';
   },
@@ -128,7 +128,7 @@ const Rules = {
   endTurn() {
     const s = this.s, inc = 250 + 150 * (s.built.mine | 0) + eqSum('gold'), got = [];
     s.day++; s.hero.mp = s.hero.max; s.gold += inc; s.builtToday = false; s.hero.sp = Math.min(maxSp(s.hero), s.hero.sp + (this.onCastle() ? 99 : 3));
-    for (const id in UNITS) s.stock[id] = Math.min(20, s.stock[id] + UNITS[id].growth + ((id === 'bow' && s.built.range >= 2) || (id === 'knight' && s.built.stable >= 2) ? 1 : 0));
+    for (const id in UNITS) s.stock[id] = Math.min(20, s.stock[id] + UNITS[id].growth + ((id === 'bow' && bltL('range') >= 2) || (id === 'knight' && bltL('stable') >= 2) ? 1 : 0));
     for (const m of s.mines || []) if (m.own) { s.res[m.t] += MINE[m.t].inc; }
     for (const k of ['wood', 'ore', 'crystal']) { const bi = (k === 'wood' && s.built.sawmill) || (k === 'ore' && s.built.oremine) ? 2 : 0; s.res[k] += bi; const n = (s.mines || []).filter(m => m.own && m.t === k).length * MINE[k].inc + bi; if (n) got.push('+' + n + ' ' + RN[k]); }
     s.msg = 'Dag ' + s.day + '. Inkomsten: +' + inc + ' goud' + (got.length ? ', ' + got.join(', ') : '') + '.';
@@ -153,7 +153,7 @@ function dmgRoll(a, d) {
   const A = STATS[a.id], D = STATS[d.id]; let base = 0;
   for (let i = 0; i < Math.min(a.n, 30); i++) base += A.lo + Math.floor(Math.random() * (A.hi - A.lo + 1));
   if (a.n > 30) base *= a.n / 30;
-  const HR = Rules.s.hero, aa = (a.ba || 0) + A.a + (a.side === 0 ? 2 * (Rules.s.built.forge | 0) + HR.atk : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.atk : 0)), dd = D.d + (d.side === 0 ? 2 * (Rules.s.built.forge | 0) + HR.def : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.def : 0)) + (d.bd || 0);
+  const HR = Rules.s.hero, aa = (a.ba || 0) + A.a + (a.side === 0 ? 2 * bltL('forge') + HR.atk : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.atk : 0)), dd = D.d + (d.side === 0 ? 2 * bltL('forge') + HR.def : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.def : 0)) + (d.bd || 0);
   const k = aa > dd ? 1 + Math.min(3, .05 * (aa - dd)) : 1 - Math.min(.7, .025 * (dd - aa));
   return Math.max(1, Math.round(base * k * (a.mv && A.sh ? .5 : 1) * (hookSide(a.side) === 'champ' ? 1.15 : 1) * (a.side === 0 ? 1 + eqSum('dmg') / 100 : 1)));
 }
@@ -346,8 +346,8 @@ function drawBottom() {
       const u = UNITS[id];
       rowBg(8, y, 304, 34);
       txt(bc, u.name, 14, y + 10, 13, '#e8eaf2', 'left', 600);
-      txt(bc, (u.req && !s.built[u.req] ? 'Bouw eerst: ' + BUILD[u.req].name : u.cost + ' goud  ·  voorraad ' + s.stock[id]), 14, y + 25, 11, '#9aa1b5');
-      button('Koop', 244, y + 3, 62, 28, () => Rules.recruit(id), s.stock[id] > 0 && s.gold >= u.cost && !(u.req && !s.built[u.req]));
+      txt(bc, (u.req && !bltL(u.req) ? 'Bouw eerst: ' + BUILD[u.req].name : u.cost + ' goud  ·  voorraad ' + s.stock[id]), 14, y + 25, 11, '#9aa1b5');
+      button('Koop', 244, y + 3, 62, 28, () => Rules.recruit(id), s.stock[id] > 0 && s.gold >= u.cost && !(u.req && !bltL(u.req)));
       y += 38;
     }
   } else {
@@ -914,7 +914,7 @@ drawWalkBottom = function () {
 const tmXY = e => { const r = cvBot.getBoundingClientRect(), b = 6; return [(e.clientX - r.left - b) * 320 / (r.width - 2 * b), (e.clientY - r.top - b) * 240 / (r.height - 2 * b)]; };
 cvBot.addEventListener('pointerdown', e => {
   if (ui.walking && ui.mode === 'map') { ui.path = null; return; }
-  if (ui.mode !== 'map' || ui.panel === 'items' || (castleOpen())) return;
+  if (ui.mode !== 'map' || ui.panel === 'items' || ui.panel === 'fort' || (castleOpen())) return;
   const p = tmXY(e); if (p[0] < 0 || p[0] >= 320 || p[1] < 0 || p[1] >= 192) return;
   const c = viewCam(TV.w, TV.h); ui.drag = { sx: p[0], sy: p[1], cx: c.x + (TV.w >> 1), cy: c.y + (TV.h >> 1), moved: false };
 });
@@ -975,7 +975,7 @@ function drawCastlePanel() {
     if (ok) txt(bc, 'Gebouwd', 300, y + 14, 11, '#9fe08f', 'right', 700); else button('Bouw', 240, y + 3, 60, 22, () => Rules.build(id), s.gold >= b.cost && !s.builtToday);
     y += 29;
   } else for (const id in UNITS) {
-    const u = UNITS[id], lock = u.req && !s.built[u.req]; rowBg(12, y, 296, 36);
+    const u = UNITS[id], lock = u.req && !bltL(u.req); rowBg(12, y, 296, 36);
     const ic = ICONK(id); if (okI(ic)) { const im = IM[ic], k = Math.min(30 / im.naturalWidth, 32 / im.naturalHeight); bc.drawImage(im, 16, y + 18 - im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); }
     txt(bc, u.name, 52, y + 12, 13, '#fff', 'left', 700);
     txt(bc, lock ? 'Bouw eerst: ' + BUILD[u.req].name : u.desc, 52, y + 26, 10, '#f2d27a', 'left', 'italic 600');
@@ -1611,7 +1611,7 @@ drawCastlePanel = function () {
     if (max) txt(bc, 'Maximaal', 300, y + 14, 10, '#9fe08f', 'right', 700); else { costRow(bc, 36, y + 15, b.lv[L].c); button(L ? 'Upgrade' : 'Bouw', 244, y + 2, 56, 16, () => Rules.build(id), canPay(b.lv[L].c) && !s.builtToday); }
     y += 21;
   } else if (up) for (const id in UPG) {
-    const U = UPG[id], B = BASEU[id], lock = !s.built[U.req], done = !!s.up[id]; rowBg(12, y, 296, 36);
+    const U = UPG[id], B = BASEU[id], lock = !bltL(U.req), done = !!s.up[id]; rowBg(12, y, 296, 36);
     const ic = ICONK(id); if (okI(ic)) { const im = IM[ic], k = Math.min(30 / im.naturalWidth, 32 / im.naturalHeight); bc.drawImage(im, 16, y + 18 - im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); }
     txt(bc, U.name, 52, y + 8, 13, '#fff', 'left', 700);
     txt(bc, 'HP ' + B.st.hp + '\u2192' + U.st.hp + '   Aanv ' + B.st.a + '\u2192' + U.st.a + '   Verd ' + B.st.d + '\u2192' + U.st.d, 52, y + 18.5, 9, '#9fe08f', 'left', 'italic 600');
@@ -1619,7 +1619,7 @@ drawCastlePanel = function () {
     if (done) txt(bc, 'Klaar', 300, y + 18, 11, '#9fe08f', 'right', 700); else button('Upgrade', 240, y + 6, 60, 24, () => Rules.upgrade(id), !lock && canPay(U.c));
     y += 37;
   } else for (const id in UNITS) {
-    const u = UNITS[id], lock = u.req && !s.built[u.req]; rowBg(12, y, 296, 36);
+    const u = UNITS[id], lock = u.req && !bltL(u.req); rowBg(12, y, 296, 36);
     const ic = ICONK(id); if (okI(ic)) { const im = IM[ic], k = Math.min(30 / im.naturalWidth, 32 / im.naturalHeight); bc.drawImage(im, 16, y + 18 - im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); }
     unitBadge(id, y);
     txt(bc, u.name, 52, y + 12, 13, '#fff', 'left', 700);
@@ -1876,7 +1876,7 @@ function allocGarrison(T) {
 /* ijking: hoe sterk moet het garnizoen minimaal zijn om het volle leger van de vijandelijke held op die dag net te weerstaan */
 const _gcal = {};
 function calibrate(day) {
-  const s = Rules.s, key = s.eh.id + '|' + day + '|' + (s.built.forge | 0) + '|' + s.hero.atk + '|' + s.hero.def + '|' + eqSum('dmg');
+  const s = Rules.s, key = s.eh.id + '|' + day + '|' + bltL('forge') + '|' + s.hero.atk + '|' + s.hero.def + '|' + eqSum('dmg');
   if (_gcal[key]) return _gcal[key];
   const full = enemyArmy(day), P = armyPower(full), rnd = Math.random; let lo = 0.2 * P, hi = 4 * P;
   Math.random = () => .5;
@@ -2379,18 +2379,13 @@ Rules.captureAt = function (x, y) {
     if (q.t === 'vault') { m = (m ? m + ' ' : '') + vaultReward(s, x, y); s.sites.splice(i, 1); }
     else { m = (m ? m + ' ' : '') + 'De bergpas is vrij! Achter de bergen ligt een verborgen schat.'; s.sites.splice(i, 1); reveal(s, x, y + (y > MH / 2 ? -2 : 2), 4); }
   }
-  if (s.fort && s.fort.x === x && s.fort.y === y && !s.fort.own) { s.fort.own = 1; reveal(s, x, y, 5); m = (m ? m + ' ' : '') + 'Wachtburcht veroverd! Elke dag +60 goud en elke week extra troepen.'; }
+  if (s.fort && s.fort.x === x && s.fort.y === y && !s.fort.own) { s.fort.own = 1; reveal(s, x, y, 5); m = (m ? m + ' ' : '') + 'Wachtburcht veroverd! Loop erheen en tik op je held om er tot 3 gebouwen neer te zetten.'; }
   return m;
 };
 const _et41 = Rules.endTurn;
 Rules.endTurn = function () {
   const s = this.s, g0 = s.gold; _et41.call(this);
   if (s.buffs) { const keep = []; for (const b of s.buffs) { b.d--; if (b.d > 0) keep.push(b); else { s.hero[b.k] -= b.v; s.msg = (s.msg ? s.msg + ' ' : '') + b.n + ' is uitgewerkt.'; } } s.buffs = keep; }
-  if (s.fort && s.fort.own) {
-    s.gold += 60; let m = 'Wachtburcht: +60 goud';
-    if (s.day % 7 === 1) { s.stock.spear = Math.min(40, s.stock.spear + 5); s.stock.bow = Math.min(40, s.stock.bow + 3); s.stock.knight = Math.min(40, s.stock.knight + 2); m += ' en weekversterking: +5/+3/+2 troepen in de stad'; }
-    s.msg = (s.msg ? s.msg + ' ' : '') + m + '.';
-  }
   stOf(s).gold += Math.max(0, s.gold - g0); revealAll(s); s.fogV = (s.fogV | 0) + 1;
 };
 /* ----- statistieken bijhouden ----- */
@@ -2481,11 +2476,11 @@ function drawSite(c, px, py, q) {
   c.restore();
 }
 let FORTS = null;
-function drawFort(c, px, py, own) {
+function drawFort(c, px, py, own, foe) {
   if (!okI('castle')) return;
   if (!FORTS) { const im = IM.castle, t = mkCv(im.naturalWidth, im.naturalHeight), x = t.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(90,90,110,.38)'; x.fillRect(0, 0, t.width, t.height); FORTS = t; }
-  const im = own ? IM.castle : FORTS, w = 34, h = w * (im.naturalHeight || im.height) / (im.naturalWidth || im.width); ell(c, px + 8, py + 15, 15, 2.6, 'rgba(0,0,0,.25)'); c.drawImage(im, px + 8 - w / 2, py + 16 - h, w, h);
-  if (own) { rct(c, px + 14, py - 2, 1, 9, '#ddd'); poly(c, '#2a6aff', px + 15, py - 2, px + 19, py, px + 15, py + 2); }
+  const im = own || foe ? IM.castle : FORTS, w = 34, h = w * (im.naturalHeight || im.height) / (im.naturalWidth || im.width); ell(c, px + 8, py + 15, 15, 2.6, 'rgba(0,0,0,.25)'); c.drawImage(im, px + 8 - w / 2, py + 16 - h, w, h);
+  if (own || foe) { rct(c, px + 14, py - 2, 1, 9, '#ddd'); poly(c, own ? '#2a6aff' : '#d82a2a', px + 15, py - 2, px + 19, py, px + 15, py + 2); }
 }
 const _dv41 = drawView;
 drawView = function (c, vw, vh, z, hs) {
@@ -2495,7 +2490,7 @@ drawView = function (c, vw, vh, z, hs) {
   const cm = viewCam(vw, vh); s.chests = ch.concat(extra); const _dc = drawChest;
   drawChest = function (cc, px, py) {
     const k = extra.find(q => ((q.x - cm.x) * T) === px && ((q.y - cm.y) * T) === py);
-    if (k && k.site) drawSite(cc, px, py, k.site); else if (k && k.fort) drawFort(cc, px, py, k.fort.own); else _dc(cc, px, py);
+    if (k && k.site) drawSite(cc, px, py, k.site); else if (k && k.fort) drawFort(cc, px, py, k.fort.own, k.fort.foe); else _dc(cc, px, py);
   };
   try { _dv41(c, vw, vh, z, hs); } finally { drawChest = _dc; s.chests = ch; }
   fogOver(c, vw, vh);
@@ -2506,7 +2501,7 @@ function drawMini(c) {
   c.drawImage(cv, x0, y0);
   const dot = (x, y, col, z) => { c.fillStyle = col; c.fillRect(x0 + x * 2 - (z || 0), y0 + y * 2 - (z || 0), 2 + 2 * (z || 0), 2 + 2 * (z || 0)); };
   dot(CASTLE.x, CASTLE.y, '#ffffff', 1); if (s.seen[ENEMY.y][ENEMY.x]) dot(ENEMY.x, ENEMY.y, '#e02020', 1);
-  if (s.fort && s.seen[s.fort.y][s.fort.x]) dot(s.fort.x, s.fort.y, s.fort.own ? '#4a8aff' : '#f2d27a', 1);
+  if (s.fort && s.seen[s.fort.y][s.fort.x]) dot(s.fort.x, s.fort.y, s.fort.own ? '#4a8aff' : s.fort.foe ? '#ff4a4a' : '#f2d27a', 1);
   for (const m of s.mines || []) if (m.own) dot(m.x, m.y, '#4a8aff');
   const cm = viewCam(13, 8); c.strokeStyle = 'rgba(255,255,255,.8)'; c.strokeRect(x0 + cm.x * 2 + .5, y0 + cm.y * 2 + .5, 13 * 2 - 1, 8 * 2 - 1);
   dot(s.hero.x, s.hero.y, '#2a6aff', 1);
@@ -3008,6 +3003,98 @@ addEventListener('keydown', e => {
   else return;
   render();
 });
+
+/* ================= v59: Wachtburcht = neutraal kasteel met max. 3 gebouwen (bouwen, upgraden, slopen) ================= */
+MINE.fort = { n: 'Wachtburcht', inc: 0 };
+const FORTB = ['mine', 'forge', 'range', 'stable', 'sawmill', 'oremine'];
+const fortLv = id => { const f = Rules.s && Rules.s.fort; return f && f.own === 1 && f.b ? (f.b[id] | 0) : 0; };
+function bltL(id) { return Math.max(Rules.s.built[id] | 0, fortLv(id)); }
+function fortAt() { const s = Rules.s, h = s && s.hero, f = s && s.fort; return f && f.own === 1 && h && h.x === f.x && h.y === f.y && h.down <= 0 ? f : null; }
+function fortCnt(f) { f.b = f.b || {}; return FORTB.filter(i => (f.b[i] | 0) > 0).length; }
+function fortBuild(id) {
+  const f = fortAt(), s = Rules.s; if (!f) return; f.b = f.b || {}; f.cnf = null;
+  const b = BUILD[id], L = f.b[id] | 0;
+  if (L >= b.lv.length) { s.msg = b.name + ' is al op het hoogste niveau.'; return; }
+  if (f.bt) { s.msg = 'Je bouwt in de burcht maar één gebouw per dag.'; return; }
+  if (!L && fortCnt(f) >= 3) { s.msg = 'De burcht heeft maar 3 bouwplaatsen. Sloop eerst een gebouw.'; return; }
+  const c = b.lv[L].c; if (!canPay(c)) { s.msg = 'Te weinig grondstoffen: ' + costText(c) + '.'; return; }
+  pay(c); f.b[id] = L + 1; f.bt = 1; s.msg = L ? b.name + ' in de burcht verbeterd naar niveau ' + (L + 1) + '!' : b.name + ' in de burcht gebouwd!';
+}
+function fortSloop(id) {
+  const f = fortAt(), s = Rules.s; if (!f || !(f.b && f.b[id])) return;
+  if (f.cnf !== id) { f.cnf = id; s.msg = 'Tik nogmaals op Zeker? om ' + BUILD[id].name + ' te slopen.'; return; }
+  delete f.b[id]; f.cnf = null; s.msg = BUILD[id].name + ' gesloopt. Er is weer een bouwplaats vrij.';
+}
+/* dagelijkse opbrengst van de burcht (alleen als jij hem bezit) */
+const _et59 = Rules.endTurn;
+Rules.endTurn = function () {
+  _et59.call(this); const s = this.s, f = s.fort; if (!f) return; f.bt = 0; f.cnf = null;
+  if (f.own !== 1 || !f.b) return; const parts = [];
+  const g = 150 * (f.b.mine | 0); if (g) { s.gold += g; parts.push('+' + g + ' goud'); if (s.stats) s.stats.gold += g; }
+  if (f.b.sawmill) { s.res.wood += 2; parts.push('+2 hout'); } if (f.b.oremine) { s.res.ore += 2; parts.push('+2 erts'); }
+  if (parts.length) s.msg = (s.msg ? s.msg + ' ' : '') + 'Wachtburcht: ' + parts.join(', ') + '.';
+};
+/* de vijandelijke held kan jouw burcht ook aanvallen (en nemen) */
+const _mt59 = mineTarget;
+mineTarget = function (f) {
+  const best = _mt59(f), s = Rules.s, F = s.fort; if (!F || F.own !== 1) return best;
+  const p = findPath(f.x, f.y, F.x, F.y); if (!p) return best;
+  const bp = best ? findPath(f.x, f.y, best.x, best.y) : null; if (bp && bp.tiles.length <= p.tiles.length) return best;
+  const H = s.hero; if (H.down <= 0) { const ph = findPath(f.x, f.y, H.x, H.y); if (ph && ph.tiles.length <= p.tiles.length + 2) return best; }
+  F.t = 'fort'; return F;
+};
+const _tm59 = takeMine;
+takeMine = function (f, m) {
+  const r = _tm59(f, m), s = Rules.s;
+  if (m === s.fort && m.foe === 1) { const last = s.foes.filter(x => x.x === m.x && x.y === m.y && x.guard).pop(); s.foes = s.foes.filter(x => !(x.x === m.x && x.y === m.y && x.guard) || x === last); }
+  return r;
+};
+const _cap59 = Rules.captureAt;
+Rules.captureAt = function (x, y) { const F = this.s.fort, was = F && F.x === x && F.y === y && !F.own, m = _cap59.call(this, x, y); if (was && F.own === 1) F.foe = 0; return m; };
+/* knop + paneel */
+const _dwb59 = drawWalkBottom;
+drawWalkBottom = function () {
+  _dwb59(); const f = fortAt();
+  if (f && !Rules.onCastle()) { buttons = buttons.filter(b => !(b.x === 212 && b.y === 212)); button('Burcht', 212, 212, 100, 24, () => { ui.panel = 'fort'; f.cnf = null; }, true); }
+};
+const _mt59b = mapTap;
+mapTap = function (tx, ty) { const f = fortAt(), h = Rules.s.hero; if (f && ui.mode === 'map' && ui.panel === 'walk' && tx === h.x && ty === h.y) { ui.path = null; ui.cam = null; ui.panel = 'fort'; f.cnf = null; render(); return; } _mt59b(tx, ty); };
+const shortD = (t, n) => { const w = t.split(' '); let a = '', b = ''; for (const x of w) { if ((a + ' ' + x).trim().length <= n && !b) a = (a + ' ' + x).trim(); else b = (b + ' ' + x).trim(); } return [a, b]; };
+function drawFortBottom() {
+  const f = Rules.s.fort, s = Rules.s; buttons = []; mapBox = null; panelBg(); f.b = f.b || {};
+  txt(bc, 'Wachtburcht', 160, 14, 14, '#f2d27a', 'center', 700);
+  txt(bc, 'Bouwplaatsen ' + fortCnt(f) + '/3  ·  ' + (f.bt ? 'vandaag al gebouwd' : 'je kunt vandaag bouwen'), 160, 29, 10, '#fbe9b0', 'center', 600);
+  FORTB.forEach((id, i) => {
+    const b = BUILD[id], L = f.b[id] | 0, max = L >= b.lv.length, y = 38 + i * 25; rowBg(12, y, 296, 24);
+    if (okI(id)) bc.drawImage(IM[id], 15, y + 4, 16, 16); else drawBIcon(bc, id, 15, y + 4, 16, 16);
+    txt(bc, b.name + (L ? ' niv ' + L : ''), 36, y + 8, 10.5, L ? '#9fe08f' : '#fff', 'left', 700);
+    if (max) txt(bc, b.lv[L - 1].d, 36, y + 18, 8.5, '#9fe08f', 'left', 'italic 600'); else costRow(bc, 36, y + 18, b.lv[L].c);
+    const can = !max && canPay(b.lv[L].c) && !f.bt && (L > 0 || fortCnt(f) < 3);
+    if (max) txt(bc, 'Maximaal', 232, y + 12, 9.5, '#9fe08f', 'right', 700); else button(L ? 'Upgr.' : 'Bouw', 178, y + 2, 52, 20, () => fortBuild(id), can);
+    if (L) button(f.cnf === id ? 'Zeker?' : 'Sloop', 236, y + 2, 66, 20, () => fortSloop(id), true);
+  });
+  txt(bc, s.msg || (fortCnt(f) >= 3 ? 'Alle bouwplaatsen zijn in gebruik.' : 'Bouw tot 3 gebouwen. Slopen is gratis.'), 160, 199, 9.5, '#f2d27a', 'center', 600);
+  button('Terug', 8, 210, 304, 24, () => { ui.panel = 'walk'; f.cnf = null; }, true);
+}
+function drawFortTop() {
+  const f = Rules.s.fort; f.b = f.b || {};
+  drawView(tc, 25, 15, 1); tc.fillStyle = 'rgba(8,4,2,.84)'; tc.fillRect(0, 0, 400, 240); frame(tc, 400, 240);
+  txt(tc, 'Wachtburcht', 200, 28, 16, '#f2d27a', 'center', 700); txt(tc, 'Jouw burcht · maximaal 3 gebouwen', 200, 46, 10, '#c9b890', 'center', 600);
+  const ids = FORTB.filter(i => f.b[i] | 0);
+  for (let i = 0; i < 3; i++) {
+    const x = 14 + i * 126, y = 62, id = ids[i]; tc.fillStyle = 'rgba(40,24,18,.75)'; tc.fillRect(x, y, 118, 150); tc.strokeStyle = id ? '#d9b24a' : '#6d5a3a'; tc.lineWidth = 1; tc.strokeRect(x + .5, y + .5, 117, 149);
+    if (!id) { txt(tc, '— vrij —', x + 59, y + 78, 12, '#8a7f68', 'center', 600); continue; }
+    const b = BUILD[id], L = f.b[id]; if (okI(id)) tc.drawImage(IM[id], x + 39, y + 12, 40, 40); else drawBIcon(tc, id, x + 39, y + 12, 40, 40);
+    txt(tc, b.name, x + 59, y + 66, 13, '#fff', 'center', 700); txt(tc, 'niveau ' + L, x + 59, y + 82, 10.5, '#9fe08f', 'center', 700);
+    const d = shortD(b.lv[L - 1].d, 19); txt(tc, d[0], x + 59, y + 104, 10, '#f2d27a', 'center', 'italic 600'); if (d[1]) txt(tc, d[1], x + 59, y + 118, 10, '#f2d27a', 'center', 'italic 600');
+  }
+  txt(tc, 'Alleen jij krijgt de voordelen zolang de burcht van jou is.', 200, 228, 9.5, '#c9b890', 'center', 600);
+}
+const _db59 = drawBottom; drawBottom = function () { if (ui.panel === 'fort') { if (fortAt()) { drawFortBottom(); return; } ui.panel = 'walk'; } _db59(); };
+const _dt59 = drawTop; drawTop = function () { if (ui.panel === 'fort' && fortAt()) { drawFortTop(); return; } _dt59(); };
+addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (ui.mode === 'map' && ui.panel === 'fort' && (k === 'backspace' || k === 'arrowright' && IS3DS)) { ui.panel = 'walk'; Rules.s.fort.cnf = null; render(); } });
+try { globalThis.__v59 = { fortAt, fortBuild, fortSloop, fortCnt, bltL, FORTB }; } catch (e) {}
+
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
