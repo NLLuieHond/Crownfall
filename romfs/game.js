@@ -1122,9 +1122,11 @@ function drawHeroTab() {
   rowBg(12, 144, 296, 25); txt(bc, D.power, 18, 152, 10, '#9fe08f', 'left', 600);
   txt(bc, 'Spreuk: ' + SP.n + ' (' + SP.c + ')  ·  ' + SP.desc, 18, 163, 10, '#fbe9b0', 'left', 600);
   rowBg(12, 171, 296, 14); txt(bc, 'Leger: ' + armyLine(), 18, 181, 9, '#e8eaf2', 'left', 600);
-  if (dn) button('Terughalen (' + reviveCost() + ')', 12, 187, IS3DS ? 144 : 104, 18, () => Rules.revive(), Rules.s.gold >= reviveCost()); else button('Uitrusting', 12, 187, IS3DS ? 144 : 104, 18, () => { ui.panel = 'items'; ui.sel = null; ui.ipage = 0; }, true);
-  if (!IS3DS) button('Opties', 120, 187, 88, 18, () => openOptions(), true);
-  button(ui.cnf ? 'Zeker weten?' : 'Nieuw spel', IS3DS ? 164 : 214, 187, IS3DS ? 144 : 94, 18, () => { if (ui.cnf) newGame(); else { ui.cnf = true; Rules.s.msg = 'Tik nogmaals om opnieuw te beginnen.'; } }, true);
+  const bw = IS3DS ? 96 : 68, gx = IS3DS ? 100 : 76; let bi = 0; const bx = () => 12 + gx * bi++;
+  if (dn) button('Terug (' + reviveCost() + ')', bx(), 187, bw, 18, () => Rules.revive(), Rules.s.gold >= reviveCost()); else button('Uitrusting', bx(), 187, bw, 18, () => { ui.panel = 'items'; ui.sel = null; ui.ipage = 0; }, true);
+  button('Spreuken', bx(), 187, bw, 18, () => openBook(), true);
+  if (!IS3DS) button('Opties', bx(), 187, bw, 18, () => openOptions(), true);
+  button(ui.cnf ? 'Zeker weten?' : 'Nieuw spel', bx(), 187, bw, 18, () => { if (ui.cnf) newGame(); else { ui.cnf = true; Rules.s.msg = 'Tik nogmaals om opnieuw te beginnen.'; } }, true);
 }
 drawBattleBottom = function () {
   const b = Battle.b, u = b.cur, H = Rules.s.hero; buttons = [];
@@ -2808,6 +2810,176 @@ drawMini = function (c) {
   const x0 = 304, y0 = 38; c.fillStyle = '#ffffff'; c.fillRect(x0 + f.x * 2 - 2, y0 + f.y * 2 - 2, 6, 6); c.fillStyle = '#d02cff'; c.fillRect(x0 + f.x * 2 - 1, y0 + f.y * 2 - 1, 4, 4);
 };
 try { globalThis.__v54 = { ANIM }; } catch (e) {}
+
+/* ================= v55: unieke spreukanimaties + geluiden, eigen spreuk per held, spreukenboek (4 + 1 uniek) ================= */
+['smite', 'dawn', 'soul', 'raise', 'blood', 'weak', 'slow', 'meteor', 'chain'].forEach(n => { if (SFXN.indexOf(n) < 0) SFXN.push(n); });
+SPELLS.smite = { n: 'Heilig Zwaard', short: 'Zwaard', c: 6, foe: true, desc: 'zware schade, 1 vijand' };
+SPELLS.dawn = { n: 'Dageraad', short: 'Dageraad', c: 6, foe: false, desc: 'geneest, +2 verdediging' };
+SPELLS.raise = { n: 'Opwekking', short: 'Opwek', c: 6, foe: false, desc: 'wekt gevallen eenheden op' };
+SPELLS.blood = { n: 'Bloedwoede', short: 'Woede', c: 6, foe: false, desc: '+4 aanval, eigen stapel' };
+SPELLS.soul = { n: 'Zielenroof', short: 'Zielen', c: 5, foe: true, desc: 'schade, geeft 3 mana terug' };
+SPELLS.rain.desc = 'schade aan alle vijanden'; SPELLS.rain.n = 'Sterrenregen';
+HEROES.aurelion.spell = 'smite'; HEROES.solarius.spell = 'dawn'; HEROES.celestian.spell = 'rain';
+HEROES.xerathul.spell = 'raise'; HEROES.vorgath.spell = 'blood'; HEROES.kaelthar.spell = 'soul';
+const BASE3 = ['bolt', 'haste', 'shield'];
+const availSp = H => BASE3.concat((H.learned || []).filter(i => GSPELLS.indexOf(i) >= 0));
+function bookOf(H) {
+  const av = availSp(H);
+  if (!Array.isArray(H.book)) H.book = av.slice(0, 4);
+  H.book = H.book.filter((i, k, a) => av.indexOf(i) >= 0 && a.indexOf(i) === k).slice(0, 4);
+  return H.book;
+}
+heroSpells = H => bookOf(H).concat([HEROES[H.id].spell]);
+const _learn55 = learnSpell;
+learnSpell = function (id) {
+  const H = Rules.s.hero, had = (H.learned || []).indexOf(id) >= 0; bookOf(H); _learn55(id);
+  if (!had && (H.learned || []).indexOf(id) >= 0 && H.book.length < 4) H.book.push(id);
+};
+/* --- werking --- */
+function healAmt(H, t, add) { const M = STATS[t.id].hp, cap = (t.n0 || t.n) * M, tot = (t.n - 1) * M + t.hp, nt = Math.min(cap, tot + add), was = t.n; t.n = Math.ceil(nt / M); t.hp = nt - (t.n - 1) * M; return t.n - was; }
+const NEW55 = ['smite', 'dawn', 'raise', 'blood', 'soul', 'weak', 'slow', 'meteor', 'chain'];
+function castV55(id, t) {
+  const b = this.b, H = Rules.s.hero, sp = SPELLS[id], dk = pFac() === 'dark', T = fxT();
+  if (H.sp < sp.c || b.castUsed) { b.log = 'Je kunt nu niet toveren.'; b.sel = null; return; }
+  const s0 = H.sp; H.sp -= sp.c; b.sel = null; b.menu = false;
+  const one = (u, kind, snd, dur, hd, apply) => { const tb = snap(u), at = [u.x, u.y]; apply(u); fxAdd({ k: kind, at, dark: dk }, T, dur); fxSnd(snd, T); fxHit(u, tb, at, 'none', T + hd, { dark: dk }); if (u.n < 1) fxSnd('death', T + hd + 190); };
+  let k = 0, v = 0;
+  if (id === 'smite') { v = 14 + 5 * H.atk + 6 * H.pow; one(t, 'smite', 'smite', 950, 400, u => { k = hurt(u, v); }); b.log = 'Heilig Zwaard: ' + v + ' schade, ' + k + ' ' + UN(t) + ' gedood.'; }
+  else if (id === 'dawn') { one(t, 'dawn', 'dawn', 1200, 520, u => { k = healAmt(H, u, 24 + 14 * H.pow); u.bd = (u.bd || 0) + 2; }); b.log = 'Dageraad: ' + k + ' ' + UN(t) + ' hersteld, +2 verdediging.'; }
+  else if (id === 'raise') { one(t, 'raise', 'raise', 1200, 560, u => { k = healAmt(H, u, 20 + 16 * H.pow); }); b.log = 'Opwekking: ' + k + ' ' + UN(t) + ' opgewekt.'; }
+  else if (id === 'blood') { one(t, 'blood', 'blood', 1000, 1, u => { u.ba = (u.ba || 0) + 4; }); b.log = 'Bloedwoede: ' + UN(t) + ' krijgt +4 aanval.'; }
+  else if (id === 'soul') { v = 12 + 8 * H.pow; one(t, 'soul', 'soul', 1100, 600, u => { k = hurt(u, v); }); H.sp = Math.min(maxSp(H), H.sp + 3); b.log = 'Zielenroof: ' + v + ' schade, ' + k + ' gedood, +3 mana.'; }
+  else if (id === 'weak') { one(t, 'weak', 'weak', 900, 300, u => { u.ba = (u.ba || 0) - 3; }); b.log = 'Verzwakking: ' + UN(t) + ' verliest 3 aanval.'; }
+  else if (id === 'slow') { one(t, 'slow', 'slow', 1000, 300, u => { u.sp = Math.max(1, spd(u) - 2); }); b.log = 'Vertraging: ' + UN(t) + ' wordt trager.'; }
+  else if (id === 'meteor') { v = 30 + 18 * H.pow; one(t, 'meteor', 'meteor', 1300, 760, u => { k = hurt(u, v); }); b.log = 'Meteoor: ' + v + ' schade, ' + k + ' ' + UN(t) + ' gedood.'; }
+  else if (id === 'chain') {
+    v = 6 + 4 * H.pow; let i = 0, prev = null; fxSnd('chain', T);
+    for (const u of b.st) if (u.side === 1 && u.n > 0) { const tb = snap(u), at = [u.x, u.y], t0 = T + i * 150; k += hurt(u, v); fxAdd({ k: 'chain', at, from: prev, dark: dk }, t0, 600); fxHit(u, tb, at, 'none', t0 + 160, { dark: dk }); if (u.n < 1) fxSnd('death', t0 + 380); prev = at; i++; }
+    b.log = 'Kettingbliksem: ' + v + ' schade aan elke vijand, ' + k + ' gedood.';
+  }
+  noteCast(b, s0); this.endcheck();
+}
+const _cast55 = Battle.cast, _castAll55 = Battle.castAll;
+Battle.cast = function (x, y) {
+  const b = this.b, id = b.sel;
+  if (id && NEW55.indexOf(id) >= 0) {
+    const sp = SPELLS[id], t = this.at(x, y);
+    if (!t) { b.log = 'Kies een stapel als doel.'; return; }
+    if (sp.foe !== (t.side === 1)) { b.log = sp.foe ? 'Kies een vijand.' : 'Kies een eigen stapel.'; return; }
+    return castV55.call(this, id, t);
+  }
+  return _cast55.call(this, x, y);
+};
+Battle.castAll = function (id) { if (id === 'chain') return castV55.call(this, id, null); return _castAll55.call(this, id); };
+/* --- spreukenmenu: ster bij de unieke spreuk --- */
+const _dsm55 = drawSpellMenu;
+drawSpellMenu = function (H, b, mine) {
+  _dsm55(H, b, mine);
+  const n = heroSpells(H).length - 1, x = 12 + (n % 2) * 150, y = 30 + ((n / 2) | 0) * 44;
+  txt(bc, '★', x + 8, y + 14, 11, '#ffd84a', 'center', 700);
+};
+/* --- tekenen: nieuwe effecten --- */
+const _fxDraw55 = fxDraw;
+fxDraw = function (c, R, ox, oy, now) {
+  _fxDraw55(c, R, ox, oy, now);
+  const k = R / 16;
+  for (const e of FX.l) {
+    if (now < e.t0 || now >= e.t1 || !NEW55.includes(e.k)) continue;
+    const q = (now - e.t0) / (e.t1 - e.t0), kd = e.k, dk = e.dark, P = hexC(e.at[0], e.at[1], R, ox, oy), x = P[0], y = P[1];
+    const out = q < .75 ? 1 : (1 - q) / .25;
+    if (kd === 'smite') {
+      const fall = Math.min(1, q / .4), ty = y - 150 * k * (1 - fall * fall) - 2 * k;
+      if (q < .4) { fxA(c, .3 * fall); c.fillStyle = '#fff2b0'; c.fillRect(x - 7 * k, -10, 14 * k, y + 10); }
+      const sw = al => { fxA(c, al); fxTri(c, x - 4 * k, ty - 30 * k, x + 4 * k, ty - 30 * k, x, ty, '#f4f8ff'); fxTri(c, x - 1.6 * k, ty - 30 * k, x + 1.6 * k, ty - 30 * k, x, ty - 4 * k, '#bcd4ff'); fxLine(c, x - 10 * k, ty - 31 * k, x + 10 * k, ty - 31 * k, 3 * k, '#ffd84a'); fxLine(c, x, ty - 31 * k, x, ty - 44 * k, 2.6 * k, '#c8962a'); fxDot(c, x, ty - 45 * k, 2.6 * k, '#ffd84a'); };
+      sw(q < .4 ? 1 : Math.max(0, 1 - (q - .4) / .35));
+      if (q >= .4) { const g = (q - .4) / .6; fxA(c, 1 - g); fxRing(c, x, y, (4 + 26 * g) * k, 2.6 * k, '#ffe680'); fxRing(c, x, y, (2 + 14 * g) * k, 1.6 * k, '#fff'); fxLine(c, x - 26 * k * g, y, x + 26 * k * g, y, 2 * k, '#fff4b0'); fxLine(c, x, y - 30 * k * g, x, y + 8 * k * g, 2 * k, '#fff4b0'); fxDot(c, x, y, 8 * k * (1 - g), '#fff'); fxA(c, 1); }
+    } else if (kd === 'dawn') {
+      const rise = Math.min(1, q * 2.5), sy = y - R * .1 + (1 - rise) * R * .8, rr = R * .42;
+      fxA(c, out * .35); fxDot(c, x, sy, rr * 2.1, 'rgba(255,215,110,.5)');
+      fxA(c, out); for (let i = 0; i < 12; i++) { const a = i * .5236 + q * 1.6; fxLine(c, x + Math.cos(a) * rr * 1.2, sy + Math.sin(a) * rr * 1.2, x + Math.cos(a) * rr * (i % 2 ? 1.9 : 2.5), sy + Math.sin(a) * rr * (i % 2 ? 1.9 : 2.5), 1.6 * k, '#ffe27a'); }
+      fxDot(c, x, sy, rr, '#ffd24a'); fxDot(c, x, sy, rr * .6, '#fff4b8');
+      for (let i = 0; i < 7; i++) { const mx = x + Math.sin(i * 2.1) * R * .55, my = y + R * .4 - ((q * 1.5 + i * .14) % 1) * R * 1.6; fxDot(c, mx, my, 1.6 * k, '#fffbe0'); }
+      fxA(c, 1);
+    } else if (kd === 'raise') {
+      const gr = Math.min(1, q * 2.2); fxA(c, out * .5); c.fillStyle = 'rgba(70,255,120,.35)'; c.beginPath(); c.ellipse(x, y + R * .5, R * .85, R * .3, 0, 0, 6.2832); c.fill();
+      fxA(c, out); for (let i = 0; i < 5; i++) { const bx = x + (i - 2) * R * .22, h = R * (.55 + .25 * ((i * 3) % 3) / 2) * gr, sw = Math.sin(q * 9 + i) * 2 * k; fxLine(c, bx, y + R * .5, bx + sw, y + R * .5 - h, 2.2 * k, '#e8e4cc'); fxDot(c, bx + sw, y + R * .5 - h, 1.9 * k, '#f6f2dc'); fxDot(c, bx + sw * .5, y + R * .5 - h * .5, 1.5 * k, '#d6d0b4'); }
+      for (let i = 0; i < 6; i++) { const sx = x + Math.sin(i * 2.7) * R * .6, sy = y + R * .3 - ((q * 1.4 + i * .15) % 1) * R * 1.7; fxDot(c, sx, sy, 2.4 * k, '#8affa0'); fxDot(c, sx, sy + 4 * k, 1.3 * k, 'rgba(120,255,150,.5)'); }
+      fxA(c, 1);
+    } else if (kd === 'blood') {
+      fxA(c, out * .4); fxDot(c, x, y - R * .1, R * (.7 + .15 * Math.sin(q * 26)), 'rgba(200,10,40,.5)');
+      fxA(c, out); for (let j = 0; j < 2; j++) { const z = (q * 1.6 - j * .3); if (z > 0 && z < 1) { fxA(c, out * (1 - z)); fxRing(c, x, y, (4 + 24 * z) * k, 2.4 * k, '#e01040'); } }
+      fxA(c, out); for (let i = 0; i < 7; i++) { const a = i * .897 + q * 2, r0 = R * .55, r1 = R * (.9 + .25 * Math.sin(q * 20 + i)); fxTri(c, x + Math.cos(a - .12) * r0, y + Math.sin(a - .12) * r0, x + Math.cos(a + .12) * r0, y + Math.sin(a + .12) * r0, x + Math.cos(a) * r1, y + Math.sin(a) * r1, '#9a0a2a'); }
+      for (let i = 0; i < 6; i++) { const dx = x + Math.sin(i * 2.3) * R * .5, dy = y + R * .3 - ((q * 1.3 + i * .16) % 1) * R * 1.5; fxDot(c, dx, dy, 2 * k, '#ff2a4a'); }
+      fxA(c, 1);
+    } else if (kd === 'soul') {
+      fxA(c, out); const gather = Math.min(1, q / .55);
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + q * 9, r = R * 1.5 * (1 - gather) + R * .12; for (let s = 0; s < 4; s++) { const a2 = a - s * .22, r2 = r + s * R * .09 * (1 - gather); fxA(c, out * (1 - s * .22)); fxDot(c, x + Math.cos(a2) * r2, y + Math.sin(a2) * r2 * .8, (3 - s * .6) * k, i % 2 ? '#b890ff' : '#9affb0'); } }
+      if (q > .5) { const g = (q - .5) / .5; fxA(c, (1 - g) * .9); const hy = y - g * R * 1.3; fxDot(c, x, hy, R * .32, 'rgba(210,255,225,.85)'); c.fillStyle = 'rgba(210,255,225,.85)'; c.fillRect(x - R * .32, hy, R * .64, R * .25); fxDot(c, x - R * .12, hy - R * .03, R * .07, '#20103a'); fxDot(c, x + R * .12, hy - R * .03, R * .07, '#20103a'); }
+      fxA(c, 1);
+    } else if (kd === 'weak') {
+      fxA(c, out * .35); fxDot(c, x, y, R * (.9 - .25 * q), 'rgba(80,40,120,.5)'); fxA(c, out);
+      for (let i = 0; i < 3; i++) { const z = ((q * 1.5 + i * .3) % 1), cy = y - R * 1.5 + z * R * 1.6, cx = x + (i - 1) * R * .38; fxA(c, out * (1 - z * .6)); fxLine(c, cx - 6 * k, cy - 5 * k, cx, cy, 2.4 * k, '#b08ad8'); fxLine(c, cx + 6 * k, cy - 5 * k, cx, cy, 2.4 * k, '#b08ad8'); fxLine(c, cx - 6 * k, cy - 11 * k, cx, cy - 6 * k, 1.8 * k, '#7a56a8'); fxLine(c, cx + 6 * k, cy - 11 * k, cx, cy - 6 * k, 1.8 * k, '#7a56a8'); }
+      for (let i = 0; i < 5; i++) fxDot(c, x + (i - 2) * R * .22, y + R * .1 + ((q * 1.2 + i * .2) % 1) * R * .5, 1.5 * k, '#9a7ac0'); fxA(c, 1);
+    } else if (kd === 'slow') {
+      const gr = Math.min(1, q * 2.4); fxA(c, out * .3); fxDot(c, x, y, R * .8, 'rgba(150,220,255,.5)'); fxA(c, out);
+      for (let i = 0; i < 6; i++) { const a = i * 1.0472 + .3, L = R * .8 * gr, ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L; fxLine(c, x, y, ex, ey, 2 * k, '#c8f0ff'); const bx = x + Math.cos(a) * L * .6, by = y + Math.sin(a) * L * .6; for (const s2 of [-1, 1]) fxLine(c, bx, by, bx + Math.cos(a + s2 * .9) * L * .3, by + Math.sin(a + s2 * .9) * L * .3, 1.4 * k, '#e8fbff'); }
+      fxRing(c, x, y, R * (1.1 - .45 * Math.min(1, q * 1.5)), 1.8 * k, '#7fd0ff'); fxDot(c, x, y, 3 * k, '#fff');
+      for (let i = 0; i < 6; i++) { const a = i * 1.0472 + q * 4; fxDot(c, x + Math.cos(a) * R * .95, y + Math.sin(a) * R * .75, 1.5 * k, '#e8fbff'); } fxA(c, 1);
+    } else if (kd === 'meteor') {
+      const fall = Math.min(1, q / .5), ex = 1 - (1 - fall) * (1 - fall) * 0, px = x + 70 * k * (1 - fall), py = y - 110 * k * (1 - fall);
+      if (q < .5) { for (let i = 6; i >= 1; i--) { const z = Math.max(0, fall - i * .05), tx = x + 70 * k * (1 - z), ty = y - 110 * k * (1 - z); fxA(c, .5 - i * .07); fxDot(c, tx, ty, (9 - i) * k, i % 2 ? '#ff7a1a' : '#ffb030'); } fxA(c, 1); fxDot(c, px, py, 9 * k, '#ff5a10'); fxDot(c, px, py, 6 * k, '#ffd060'); fxDot(c, px - 1 * k, py - 1 * k, 3 * k, '#fff'); }
+      else { const g = (q - .5) / .5; fxA(c, 1 - g); if (g < .25) { c.fillStyle = 'rgba(255,220,150,' + (.35 * (1 - g / .25)).toFixed(2) + ')'; c.fillRect(-20, -20, 460, 300); } fxDot(c, x, y, R * (.5 + 1.3 * g), 'rgba(255,110,20,.55)'); fxDot(c, x, y, R * (.3 + .6 * g), '#ffc040'); fxRing(c, x, y + 3 * k, (6 + 34 * g) * k, 3 * k, '#ffb050'); for (let i = 0; i < 9; i++) { const a = i * .698; fxDot(c, x + Math.cos(a) * 30 * k * g, y + Math.sin(a) * 18 * k * g - 14 * k * Math.sin(Math.PI * g), (3.4 - 2.4 * g) * k, i % 2 ? '#6a3a1a' : '#ff8a20'); } fxA(c, 1); }
+    } else if (kd === 'chain') {
+      const top = Math.min(-6, y - 150 * k), a0 = e.from ? hexC(e.from[0], e.from[1], R, ox, oy) : [x + 28 * k, top], fr = Math.floor((now - e.t0) / 50); let sd = (fr * 7919 + e.at[0] * 31 + e.at[1] * 17) | 0;
+      const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff - .5; };
+      const pts = [a0]; const N = 7; for (let i = 1; i < N; i++) { const z = i / N; pts.push([a0[0] + (x - a0[0]) * z + rnd() * 16 * k, a0[1] + (y - a0[1]) * z + rnd() * 16 * k]); } pts.push([x, y]);
+      const al = q < .55 ? 1 : (1 - q) / .45, dr = (w, col) => { fxA(c, al); c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.stroke(); };
+      dr(7 * k, dk ? 'rgba(160,70,255,.35)' : 'rgba(110,180,255,.35)'); dr(3 * k, dk ? '#c890ff' : '#a8d8ff'); dr(1.3 * k, '#fff');
+      fxA(c, al); fxBurst(c, x, y, 12 * k * (.4 + q), 7, 1.5 * k, dk ? '#d8b0ff' : '#e8f4ff', fr); fxDot(c, x, y, 5 * k * (1 - q), '#fff'); fxA(c, 1);
+    }
+  }
+};
+/* --- spreukenboek --- */
+const BOOK = { back: null, msg: '' };
+function openBook() { if (!Rules.s) return; bookOf(Rules.s.hero); BOOK.back = { mode: ui.mode, panel: ui.panel, tab: ui.tab }; BOOK.msg = ''; ui.mode = 'book'; }
+function closeBook() { const b = BOOK.back || { mode: 'map', panel: 'castle' }; ui.mode = b.mode; ui.panel = b.panel; if (b.tab) ui.tab = b.tab; BOOK.back = null; }
+function bookToggle(id) {
+  const H = Rules.s.hero, bk = bookOf(H), i = bk.indexOf(id);
+  if (i >= 0) { if (bk.length <= 1) { BOOK.msg = 'Houd minstens 1 spreuk in je boek.'; return; } bk.splice(i, 1); BOOK.msg = SPELLS[id].n + ' uit je boek gehaald.'; }
+  else if (bk.length >= 4) BOOK.msg = 'Boek vol (4). Haal eerst een spreuk weg.';
+  else { bk.push(id); BOOK.msg = SPELLS[id].n + ' in je boek gezet.'; }
+}
+function drawBookTop() {
+  const H = Rules.s.hero, D = HEROES[H.id], bk = bookOf(H);
+  drawView(tc, 25, 15, 1); tc.fillStyle = 'rgba(8,4,2,.86)'; tc.fillRect(0, 0, 400, 240); frame(tc, 400, 240);
+  txt(tc, 'Spreukenboek', 200, 26, 16, '#f2d27a', 'center', 700);
+  portrait(tc, H.id, 22, 50, 74, 84, false); txt(tc, H.name, 59, 148, 12, '#fff', 'center', 700); txt(tc, 'Kennis ' + H.know + ' · mana ' + H.sp + '/' + maxSp(H), 59, 162, 9, '#9ec8ff', 'center', 600);
+  for (let i = 0; i < 5; i++) {
+    const y = 46 + i * 32, uni = i === 4; const sid = uni ? D.spell : bk[i], sp = sid ? SPELLS[sid] : null;
+    tc.fillStyle = uni ? 'rgba(90,60,10,.6)' : 'rgba(40,24,18,.7)'; tc.fillRect(112, y, 276, 28); tc.strokeStyle = uni ? '#ffd84a' : GOLD2; tc.lineWidth = 1; tc.strokeRect(112.5, y + .5, 275, 27);
+    if (sp) { txt(tc, (uni ? '★ ' : '') + sp.n, 120, y + 11, 12, '#fff', 'left', 700); txt(tc, 'mana ' + sp.c, 380, y + 11, 10, '#9ec8ff', 'right', 700); txt(tc, sp.desc || '', 120, y + 23, 9.5, uni ? '#ffe27a' : '#f2d27a', 'left', 'italic 600'); }
+    else txt(tc, '— leeg —', 120, y + 17, 11, '#8a7f68', 'left', 600);
+  }
+}
+function drawBookBottom() {
+  buttons = []; mapBox = null; panelBg(); const H = Rules.s.hero, D = HEROES[H.id], bk = bookOf(H), av = availSp(H);
+  txt(bc, 'Spreukenboek', 160, 14, 14, '#f2d27a', 'center', 700);
+  txt(bc, BOOK.msg || ('Kies 4 spreuken (' + bk.length + '/4). Tik om te wisselen.'), 160, 29, 9.5, BOOK.msg && BOOK.msg.indexOf('vol') > 0 ? '#ff9a8a' : '#fbe9b0', 'center', 600);
+  const us = SPELLS[D.spell]; rowBg(12, 36, 296, 19); txt(bc, '★ ' + us.n + '  ·  mana ' + us.c, 20, 46, 11, '#ffe27a', 'left', 700); txt(bc, 'Uniek, altijd je 5e', 302, 46, 9, '#f2d27a', 'right', 'italic 600');
+  av.forEach((id, i) => {
+    const sp = SPELLS[id], y = 58 + i * 21, on = bk.indexOf(id) >= 0;
+    button('', 12, y, 296, 19, () => bookToggle(id), true);
+    bc.fillStyle = on ? '#d9b24a' : 'rgba(0,0,0,.5)'; bc.fillRect(20, y + 5, 9, 9); bc.strokeStyle = GOLD2; bc.strokeRect(20.5, y + 5.5, 8, 8);
+    txt(bc, sp.n + '  ·  mana ' + sp.c, 36, y + 13, 10.5, on ? '#fff' : '#cbbf9f', 'left', 700); txt(bc, sp.desc || '', 296, y + 13, 8, '#f2d27a', 'right', 'italic 600');
+  });
+  if (av.length < 7) txt(bc, 'Leer meer spreuken in het Magiergilde.', 160, 58 + av.length * 21 + 10, 9.5, '#c9b890', 'center', 'italic 600');
+  button('Terug', 8, 210, 304, 24, () => closeBook(), true);
+}
+const _r55 = render;
+render = function () { if (ui.mode === 'book') { musicFor(0); drawBookTop(); drawBookBottom(); return; } _r55(); };
+addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (ui.mode === 'book' && (k === 'escape' || k === 'o')) { closeBook(); render(); } });
+try { globalThis.__v55 = { BOOK, openBook, closeBook, bookToggle, bookOf, availSp, castV55, NEW55, drawBookTop, drawBookBottom }; } catch (e) {}
+
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
