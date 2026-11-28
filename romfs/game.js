@@ -2481,9 +2481,11 @@ function drawSite(c, px, py, q) {
 let FORTS = null;
 function drawFort(c, px, py, own, foe) {
   if (!okI('castle')) return;
-  if (!FORTS) { const im = IM.castle, t = mkCv(im.naturalWidth, im.naturalHeight), x = t.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(90,90,110,.38)'; x.fillRect(0, 0, t.width, t.height); FORTS = t; }
-  const im = own || foe ? IM.castle : FORTS, w = 34, h = w * (im.naturalHeight || im.height) / (im.naturalWidth || im.width); ell(c, px + 8, py + 15, 15, 2.6, 'rgba(0,0,0,.25)'); c.drawImage(im, px + 8 - w / 2, py + 16 - h, w, h);
-  if (own || foe) { rct(c, px + 14, py - 2, 1, 9, '#ddd'); poly(c, own ? '#2a6aff' : '#d82a2a', px + 15, py - 2, px + 19, py, px + 15, py + 2); }
+  if (!FORTS) { const im = IM.castle, t = mkCv(im.naturalWidth, im.naturalHeight), x = t.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(150,150,170,.32)'; x.fillRect(0, 0, t.width, t.height); FORTS = t; }
+  if (!ECAS) { const im = IM.castle, t = mkCv(im.naturalWidth, im.naturalHeight), x = t.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(120,10,20,.45)'; x.fillRect(0, 0, t.width, t.height); ECAS = t; }
+  const im = own ? IM.castle : foe ? ECAS : FORTS, w = 46, h = w * (im.naturalHeight || im.height) / (im.naturalWidth || im.width);
+  ell(c, px + 8, py + 15, 20, 3, 'rgba(0,0,0,.25)'); c.drawImage(im, px + 8 - w / 2, py + 16 - h, w, h);
+  const fx = px + 8, fy = py + 16 - h + 4; rct(c, fx, fy, 1, 10, '#ddd'); poly(c, own ? '#2a6aff' : foe ? '#d82a2a' : '#f2f2f2', fx + 1, fy, fx + 7, fy + 2.5, fx + 1, fy + 5);
 }
 const _dv41 = drawView;
 drawView = function (c, vw, vh, z, hs) {
