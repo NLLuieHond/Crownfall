@@ -3280,6 +3280,17 @@ drawPickBottom = function () {
   button('Begin met ' + HEROES[ui.pid].name, 78, 200, 234, 28, () => startGame(ui.pid), true);
 };
 try { globalThis.__v71 = { DIFFS, DF }; } catch (e3) {}
+/* ================= v73: eindgevecht: kasteel wordt verdedigd door de eigen units van de vijand ================= */
+function bossGarrison() {
+  const s = Rules.s, T = Math.max(calibrate(Math.max(s.day, 8)) * 1.7, 1) * (DF(s).army || 1);
+  const sh = [['spear', .12], ['bow', .18], ['knight', .24], ['flyer', .16], ['heavy', .30]];
+  const mk = f => sh.map(([id, p]) => ({ id, n: Math.max(1, Math.round(f * p * T / unitValue(id))) })), pw = st => st.reduce((x, u) => x + u.n * Math.sqrt(STATS[u.id].hp * (STATS[u.id].lo + STATS[u.id].hi) / 2), 0);
+  const want = (720 + 8 * s.day) * (DF(s).army || 1); let f = 1, st = mk(1); for (let i = 0; i < 4 && pw(st) < want * .98; i++) { f *= want / pw(st); st = mk(f); }
+  return st;
+}
+const _bs73 = Battle.start;
+Battle.start = function (f) { if (f && f.boss) { f.stacks = bossGarrison(); f.n = f.stacks.reduce((a, x) => a + x.n, 0); } return _bs73.call(this, f); };
+try { globalThis.__v73 = { bossGarrison }; } catch (e4) {}
 /* ================= v62: meerdere helden (Taverne), wisselen, leger verdelen ================= */
 const HIRE = [0, 800, 1500], MAXH = 3;
 const hArmyN = H => { let n = 0; for (const k in H.army) n += H.army[k] | 0; return n; };
