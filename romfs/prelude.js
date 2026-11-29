@@ -96,6 +96,7 @@
     }
     if (down & 2) fire(g, 'keydown', kev('Backspace'));    /* B = terug */
     if (down & 8) fire(g, 'keydown', kev('Escape'));       /* START = optiesmenu */
+    if (down & 256) fire(g, 'keydown', kev('Tab'));        /* R = wissel held */
     if (down & 512) fire(g, 'keydown', kev('e'));          /* L = einde beurt */
     runTimers();
   };
