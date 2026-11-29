@@ -3485,6 +3485,9 @@ FACE_LEFT.goblin = 0; FACE_LEFT.gobarcher = 0;
 /* v68: balans van kosten */
 const BAL = { spear: [50, 75], bow: [80, 120], knight: [350, 450] };
 for (const id in BAL) { UNITS[id].cost = BAL[id][0]; BASEU[id].cost = BAL[id][0]; UPG[id].cost = BAL[id][1]; }
+/* v72: animaties ook op het onderste scherm */
+const _fxs72 = fxStep; let fxAlt72 = 0;
+fxStep = function () { _fxs72(); if (ui.mode === 'battle' && Battle.b && FX.l.length && (fxAlt72++ & 1) === 0) drawBattleBottom(); };
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
