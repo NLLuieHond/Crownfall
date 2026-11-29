@@ -136,7 +136,7 @@ const Rules = {
 };
 
 /* ============ GEVECHT (regels, hexagonaal zoals Heroes III) ============ */
-const BT = { R: 20, ox: 18, oy: 24 }, BB = { R: 16, ox: 14, oy: 8 }, BC = 10, BR = 6, RANGE = 4, rangeOf = u => RANGE + (u.side === 0 && Rules.s && Rules.s.up && Rules.s.up[u.id] ? 2 : 0);
+const BT = { R: 20, ox: 18, oy: 28 }, BB = { R: 15, ox: 24, oy: 24 }, BC = 10, BR = 6, RANGE = 4, rangeOf = u => RANGE + (u.side === 0 && Rules.s && Rules.s.up && Rules.s.up[u.id] ? 2 : 0);
 const STATS = {
   spear:  { n: 'Zonnewachter', hp: 10, a: 4, d: 5, lo: 1, hi: 3, sp: 2, col: '#3a62d6' },
   bow:    { n: 'Dageraadschutter', hp: 10, a: 6, d: 3, lo: 2, hi: 3, sp: 2, sh: 12, col: '#2e9c5a' },
@@ -409,7 +409,7 @@ function drawBattleTop() {
 }
 function drawBattleBottom() {
   const b = Battle.b, u = b.cur; buttons = [];
-  panelBg(); bc.drawImage(grassTex(), 0, 0, 400, 205, 10, 10, 300, 152); frame(bc, 320, 240);
+  panelBg(); bc.drawImage(grassTex(), 0, 0, 400, 205, 10, 10, 300, 158); frame(bc, 320, 240);
   drawBattle(bc, BB.R, BB.ox, BB.oy);
   const head = b.done ? (b.done === 1 ? 'Overwinning!' : 'Nederlaag...') : (u.side ? 'Vijand: ' : 'Aan de beurt: ') + u.n + ' ' + UN(u) + (u.sh ? ' (pijlen: ' + u.sh + ')' : '');
   txt(bc, head, 12, 176, 12, '#f2d27a', 'left', 600);
@@ -840,7 +840,7 @@ const FACE_LEFT = { goblin: 1 };
 const HIRES = { spear: 1.75, bow: 1.75, knight: 1.75 }; /* nieuwe sprites hebben dubbele resolutie */
 drawSprite = function (c, id, side, cx, cy, R) {
   if (!okI(id)) return _sprite0(c, id, side, cx, cy, R);
-  const im = IM[id], k = R * 2.3 / 62 / (HIRES[id] || 1), w = im.naturalWidth * k, h = im.naturalHeight * k, flip = !!side !== !!FACE_LEFT[id];
+  const im = IM[id], k0 = R * 2.3 / 62 / (HIRES[id] || 1), lim = c === bc ? 13 : 4, k = Math.min(k0, k0 * Math.max(.45, (cy + R * .8 - lim) / (im.naturalHeight * k0))), w = im.naturalWidth * k, h = im.naturalHeight * k, flip = !!side !== !!FACE_LEFT[id];
   ell(c, cx, cy + R * .76, w * .4, R * .14, 'rgba(0,0,0,.35)');
   c.save(); c.translate(cx, cy + R * .8); c.scale(flip ? -1 : 1, 1); c.drawImage(im, -w / 2, -h, w, h); c.restore();
 };
@@ -1130,7 +1130,7 @@ function drawHeroTab() {
 }
 drawBattleBottom = function () {
   const b = Battle.b, u = b.cur, H = Rules.s.hero; buttons = [];
-  panelBg(); bc.drawImage(grassTex(), 0, 0, 400, 205, 10, 10, 300, 152); frame(bc, 320, 240);
+  panelBg(); bc.drawImage(grassTex(), 0, 0, 400, 205, 10, 10, 300, 158); frame(bc, 320, 240);
   drawBattle(bc, BB.R, BB.ox, BB.oy);
   if (b.sel && !SPELLS[b.sel].foe) for (const s of b.st) if (s.n > 0 && s.side === 0) { const p = hexC(s.x, s.y, BB.R, BB.ox, BB.oy); hexPath(bc, p[0], p[1], BB.R - .5); bc.fillStyle = 'rgba(80,220,120,.28)'; bc.fill(); bc.strokeStyle = '#5fe08a'; bc.lineWidth = 2; bc.stroke(); }
   const mine = !b.done && u.side === 0;
@@ -3431,8 +3431,7 @@ const _dm63 = drawMini; drawMini = function (c) {
 };
 const _dwb63 = drawWalkBottom; drawWalkBottom = function () {
   _dwb63(); const s = Rules.s; if (!s.heroes || s.heroes.length < 2) return;
-  for (const H of s.heroes) if (H !== s.hero && H.down <= 0) rct(bc, 10 + H.x * 4 - 1, 48 + H.y * 4 - 1, 6, 6, '#7ad0ff');
-  button('Wissel', 96, 4, 64, 20, cycleHero, true);
+  button('Wissel', 252, 17, 64, 18, cycleHero, true);
 };
 /* wisselen door op een andere held te tikken, of met R / Tab */
 const _mt63 = mapTap;
@@ -3480,7 +3479,7 @@ heroTurns = function () {
 try { globalThis.__v62 = { heroLink, eqMove, bagMove, hireHero, setActive, cycleHero, xferMove, hArmyN, drawHeroesTab, drawXfer }; } catch (e) {}
 /* v66: sprite-formaat/kijkrichting + leesbare rijen */
 HIRES.dflyer = 1.75; HIRES.dheavy = 1.75; HIRES.flyer = 1.75; HIRES.heavy = 1.75;
-FACE_LEFT.wolf = 1; FACE_LEFT.ogre = 1;
+FACE_LEFT.wolf = 0; FACE_LEFT.ogre = 1;
 rowBg = function (x, y, w, h) { bc.fillStyle = 'rgba(34,10,14,.94)'; bc.fillRect(x, y, w, h); bc.strokeStyle = 'rgba(217,178,74,.8)'; bc.lineWidth = 1; bc.strokeRect(x + .5, y + .5, w - 1, h - 1); };
 FACE_LEFT.goblin = 0; FACE_LEFT.gobarcher = 0;
 /* v68: balans van kosten */
