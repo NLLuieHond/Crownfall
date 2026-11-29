@@ -136,7 +136,7 @@ const Rules = {
 };
 
 /* ============ GEVECHT (regels, hexagonaal zoals Heroes III) ============ */
-const BC = 8, BR = 5, RANGE = 4, rangeOf = u => RANGE + (u.side === 0 && Rules.s && Rules.s.up && Rules.s.up[u.id] ? 2 : 0);
+const BT = { R: 20, ox: 18, oy: 24 }, BB = { R: 16, ox: 14, oy: 8 }, BC = 10, BR = 6, RANGE = 4, rangeOf = u => RANGE + (u.side === 0 && Rules.s && Rules.s.up && Rules.s.up[u.id] ? 2 : 0);
 const STATS = {
   spear:  { n: 'Zonnewachter', hp: 10, a: 4, d: 5, lo: 1, hi: 3, sp: 2, col: '#3a62d6' },
   bow:    { n: 'Dageraadschutter', hp: 10, a: 6, d: 3, lo: 2, hi: 3, sp: 2, sh: 12, col: '#2e9c5a' },
@@ -165,8 +165,8 @@ const Battle = {
   b: null,
   start(foe) {
     const s = Rules.s, st = [], ids = Object.keys(s.army).filter(i => s.army[i] > 0);
-    ids.forEach((id, i) => st.push({ id, side: 0, n: s.army[id], hp: STATS[id].hp, x: 0, y: [2, 0, 4, 1, 3][i], sh: STATS[id].sh || 0 }));
-    foeStacks(foe).forEach((e, i, A) => st.push({ id: e.id, side: 1, n: e.n, hp: STATS[e.id].hp, x: BC - 1, y: A.length === 1 ? 2 : [2, 0, 4, 1, 3][i], sh: STATS[e.id].sh || 0 }));
+    ids.forEach((id, i) => st.push({ id, side: 0, n: s.army[id], hp: STATS[id].hp, x: 0, y: [2, 3, 1, 4, 0][i], sh: STATS[id].sh || 0 }));
+    foeStacks(foe).forEach((e, i, A) => st.push({ id: e.id, side: 1, n: e.n, hp: STATS[e.id].hp, x: BC - 1, y: A.length === 1 ? 2 : [2, 3, 1, 4, 0][i], sh: STATS[e.id].sh || 0 }));
     this.b = { st, order: [], cur: null, round: 0, log: 'Het gevecht begint!', done: 0, foe, sel: null, menu: false, castUsed: false }; applyHooks(this.b); this.nr();
   },
   nr() {
@@ -404,13 +404,13 @@ function drawBattle(c, R, ox, oy) {
 function wrap(s, n) { const o = []; let l = ''; for (const w of s.split(' ')) { if ((l + ' ' + w).trim().length > n) { o.push(l); l = w; } else l = (l + ' ' + w).trim(); } o.push(l); return o; }
 function drawBattleTop() {
   tc.fillStyle = '#33482a'; tc.fillRect(0, 0, 400, 240);
-  drawBattle(tc, 22, 38, 32);
+  drawBattle(tc, BT.R, BT.ox, BT.oy);
   txt(tc, 'Ronde ' + Battle.b.round, 8, 10, 11, '#e8eaf2');
 }
 function drawBattleBottom() {
   const b = Battle.b, u = b.cur; buttons = [];
   panelBg(); bc.drawImage(grassTex(), 0, 0, 400, 205, 10, 10, 300, 152); frame(bc, 320, 240);
-  drawBattle(bc, 19, 20, 11);
+  drawBattle(bc, BB.R, BB.ox, BB.oy);
   const head = b.done ? (b.done === 1 ? 'Overwinning!' : 'Nederlaag...') : (u.side ? 'Vijand: ' : 'Aan de beurt: ') + u.n + ' ' + UN(u) + (u.sh ? ' (pijlen: ' + u.sh + ')' : '');
   txt(bc, head, 12, 176, 12, '#f2d27a', 'left', 600);
   wrap(b.log, 52).slice(0, 2).forEach((l, i) => txt(bc, l, 12, 190 + i * 11, 10, '#c9cde0'));
@@ -429,8 +429,8 @@ function pump() {
 function battleTap(x, y) {
   const b = Battle.b; if (b.done || b.cur.side !== 0) return;
   for (let hy = 0; hy < BR; hy++) for (let hx = 0; hx < BC; hx++) {
-    const p = hexC(hx, hy, 19, 20, 11);
-    if (hyp(x - p[0], y - p[1]) < 16) { if (b.sel) Battle.cast(hx, hy); else Battle.actHex(hx, hy); render(); pump(); return; }
+    const p = hexC(hx, hy, BB.R, BB.ox, BB.oy);
+    if (hyp(x - p[0], y - p[1]) < BB.R * .85) { if (b.sel) Battle.cast(hx, hy); else Battle.actHex(hx, hy); render(); pump(); return; }
   }
 }
 function drawTown() {
@@ -532,7 +532,7 @@ function drawBattle(c, R, ox, oy) {
 function drawBattleTop() {
   const g = tc.createLinearGradient(0, 0, 0, 240); g.addColorStop(0, '#26381f'); g.addColorStop(1, '#3d5a2a'); tc.fillStyle = g; tc.fillRect(0, 0, 400, 240);
   for (let i = 0; i < 60; i++) { const h = hash(i, 77); rct(tc, h % 400, (h >> 9) % 240, 2, 1, 'rgba(255,255,255,.05)'); }
-  drawBattle(tc, 22, 38, 32); txt(tc, 'Ronde ' + Battle.b.round, 8, 10, 11, '#e8eaf2');
+  drawBattle(tc, BT.R, BT.ox, BT.oy); txt(tc, 'Ronde ' + Battle.b.round, 8, 10, 11, '#e8eaf2');
 }
 function drawTown() {
   const s = Rules.s, g = tc.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, '#4a86c8'); g.addColorStop(1, '#bfe0f4'); tc.fillStyle = g; tc.fillRect(0, 0, 400, 150);
@@ -653,7 +653,7 @@ function battleBase() { /* achtergrond + hex-raster, eenmalig getekend */
   if (BBASE) return BBASE; const g = grassTex(); if (!okI('bg')) { return g; }
   const cv = mkCv(400, 240), q = cv.getContext('2d'); q.drawImage(g, 0, 0);
   q.strokeStyle = 'rgba(0,0,0,.4)'; q.lineWidth = 1;
-  for (let y = 0; y < BR; y++) for (let x = 0; x < BC; x++) { const p = hexC(x, y, 22, 38, 32); hexPath(q, p[0], p[1], 21.5); q.stroke(); }
+  for (let y = 0; y < BR; y++) for (let x = 0; x < BC; x++) { const p = hexC(x, y, BT.R, BT.ox, BT.oy); hexPath(q, p[0], p[1], BT.R - .5); q.stroke(); }
   return BBASE = cv;
 }
 function overlayTop() { /* vignet + kader, eenmalig samengevoegd */
@@ -663,7 +663,7 @@ function overlayTop() { /* vignet + kader, eenmalig samengevoegd */
 let OVBT = null;
 function overlayBattle() { if (OVBT) return OVBT; const cv = mkCv(400, 240); vignette(cv.getContext('2d'), 400, 240); return OVBT = cv; }
 function drawBattleTop() {
-  const bb = battleBase(); tc.drawImage(bb, 0, 0); drawBattle(tc, 22, 38, 32);
+  const bb = battleBase(); tc.drawImage(bb, 0, 0); drawBattle(tc, BT.R, BT.ox, BT.oy);
   tc.drawImage(overlayBattle(), 0, 0); txt(tc, 'Ronde ' + Battle.b.round, 12, 12, 11, '#fbe9b0', 'left', 600);
 }
 const _town0 = drawTown;
@@ -914,7 +914,7 @@ drawWalkBottom = function () {
 const tmXY = e => { const r = cvBot.getBoundingClientRect(), b = 6; return [(e.clientX - r.left - b) * 320 / (r.width - 2 * b), (e.clientY - r.top - b) * 240 / (r.height - 2 * b)]; };
 cvBot.addEventListener('pointerdown', e => {
   if (ui.walking && ui.mode === 'map') { ui.path = null; return; }
-  if (ui.mode !== 'map' || ui.panel === 'items' || ui.panel === 'fort' || ui.panel === 'xfer' || (castleOpen())) return;
+  if (ui.mode !== 'map' || ui.panel === 'items' || ui.panel === 'fort' || ui.panel === 'xfer' || ui.panel === 'hire' || (castleOpen())) return;
   const p = tmXY(e); if (p[0] < 0 || p[0] >= 320 || p[1] < 0 || p[1] >= 192) return;
   const c = viewCam(TV.w, TV.h); ui.drag = { sx: p[0], sy: p[1], cx: c.x + (TV.w >> 1), cy: c.y + (TV.h >> 1), moved: false };
 });
@@ -1131,8 +1131,8 @@ function drawHeroTab() {
 drawBattleBottom = function () {
   const b = Battle.b, u = b.cur, H = Rules.s.hero; buttons = [];
   panelBg(); bc.drawImage(grassTex(), 0, 0, 400, 205, 10, 10, 300, 152); frame(bc, 320, 240);
-  drawBattle(bc, 19, 20, 11);
-  if (b.sel && !SPELLS[b.sel].foe) for (const s of b.st) if (s.n > 0 && s.side === 0) { const p = hexC(s.x, s.y, 19, 20, 11); hexPath(bc, p[0], p[1], 18.5); bc.fillStyle = 'rgba(80,220,120,.28)'; bc.fill(); bc.strokeStyle = '#5fe08a'; bc.lineWidth = 2; bc.stroke(); }
+  drawBattle(bc, BB.R, BB.ox, BB.oy);
+  if (b.sel && !SPELLS[b.sel].foe) for (const s of b.st) if (s.n > 0 && s.side === 0) { const p = hexC(s.x, s.y, BB.R, BB.ox, BB.oy); hexPath(bc, p[0], p[1], BB.R - .5); bc.fillStyle = 'rgba(80,220,120,.28)'; bc.fill(); bc.strokeStyle = '#5fe08a'; bc.lineWidth = 2; bc.stroke(); }
   const mine = !b.done && u.side === 0;
   const head = b.done ? (b.done === 1 ? 'Overwinning!' : 'Nederlaag...') : b.sel ? 'Kies een doel voor ' + SPELLS[b.sel].n : (u.side ? 'Vijand: ' : 'Aan de beurt: ') + u.n + ' ' + UN(u) + (u.sh ? ' (pijlen: ' + u.sh + ')' : '');
   txt(bc, head, 12, 175, 12, '#f2d27a', 'left', 700); txt(bc, 'Mana ' + H.sp + '/' + maxSp(H), 308, 175, 11, '#9ec8ff', 'right', 700);
@@ -1337,7 +1337,7 @@ const FACINFO = { good: { n: 'Het Licht', d: ['Zonnewachters, schutters en geest
 drawPickTop = function () {
   tc.fillStyle = '#0c0705'; tc.fillRect(0, 0, 400, 240);
   const fac = ui.fac || 'good';
-  if (ui.pstep !== 'hero') {
+  if (ui.pstep !== 'hero' && ui.pstep !== 'diff') {
     tc.drawImage(TOWNI(), 14, 19, 372, 204);
     tc.fillStyle = 'rgba(8,4,2,.72)'; tc.fillRect(14, 160, 372, 63);
     txt(tc, FACINFO[fac].n, 200, 183, 22, '#f2d27a', 'center', 700);
@@ -1391,7 +1391,7 @@ drawPickBottom = function () {
     buttons.push({ x, y, w, h: hh, on: () => { ui.pick = i; } });
   });
   button('Terug', 8, 200, 62, 28, () => { ui.pstep = 'fac'; }, true);
-  button('Begin met ' + HEROES[FACS[fac][ui.pick || 0]].name, 78, 200, 234, 28, () => startGame(FACS[fac][ui.pick || 0]), true);
+  button('Begin met ' + HEROES[FACS[fac][ui.pick || 0]].name, 78, 200, 234, 28, () => { ui.pstep = 'diff'; ui.pid = FACS[fac][ui.pick || 0]; }, true);
 };
 
 function drawPickTop() {
@@ -2070,8 +2070,8 @@ function fxPix(s, now, R, ox, oy) {
 function fxShake(now) { for (const e of FX.l) if (e.shake && now >= e.t0 && now < e.t0 + 240) { const a = e.shake * (1 - (now - e.t0) / 240); return [Math.sin(now * .09) * a, Math.cos(now * .13) * a]; } return null; }
 drawBattle = function (c, R, ox, oy) {
   const b = Battle.b, u = b.cur, pl = u && u.side === 0 && !b.done, rc = pl && !fxBusy() ? Battle.reach(u) : new Map(), now = fnow(), sh = fxShake(now);
-  const cached = c === tc && R === 22 && ox === 38 && oy === 32 && BBASE && BBASE !== IM.bg; /* raster zit dan al in de achtergrond */
-  c.save(); if (sh) c.translate(sh[0] * R / 22, sh[1] * R / 22);
+  const cached = c === tc && R === BT.R && ox === BT.ox && oy === BT.oy && BBASE && BBASE !== IM.bg; /* raster zit dan al in de achtergrond */
+  c.save(); if (sh) c.translate(sh[0] * R / BT.R, sh[1] * R / BT.R);
   for (let y = 0; y < BR; y++) for (let x = 0; x < BC; x++) {
     const k = x + ',' + y, hit = rc.has(k); if (cached && !hit) continue;
     const p = hexC(x, y, R, ox, oy); hexPath(c, p[0], p[1], R - .5);
@@ -3089,12 +3089,12 @@ try { globalThis.__v59 = { fortAt, fortBuild, fortSloop, fortCnt, bltL, FORTB };
 
 /* ================= v62: 5 eenheden per kant, marktplaats ================= */
 /* --- nieuwe eenheden: vliegend en zwaar --- */
-STATS.flyer = { n: 'Zonnevalk', hp: 35, a: 10, d: 8, lo: 6, hi: 9, sp: 5, fly: true, col: '#7fd0ff' };
-STATS.heavy = { n: 'Lichtkolos', hp: 150, a: 20, d: 20, lo: 28, hi: 36, sp: 2, col: '#d08a30' };
-UNITS.flyer = { name: 'Zonnevalk', cost: 220, growth: 1, req: 'range', lv: 2, desc: 'Vliegt over alles heen.' };
-UNITS.heavy = { name: 'Lichtkolos', cost: 480, growth: 1, req: 'forge', lv: 2, desc: 'Zeer sterk maar langzaam.' };
-UPG.flyer = { name: 'Gouden Valk', req: 'range', c: { gold: 800, wood: 6, crystal: 5 }, cost: 300, st: { hp: 45, a: 12, d: 9, lo: 7, hi: 10, sp: 6, fly: true } };
-UPG.heavy = { name: 'Hemelkolos', req: 'forge', c: { gold: 1200, ore: 12, crystal: 8 }, cost: 650, st: { hp: 190, a: 23, d: 23, lo: 34, hi: 44, sp: 2 } };
+STATS.flyer = { n: 'Zonnevalk', hp: 80, a: 16, d: 12, lo: 20, hi: 26, sp: 5, fly: true, col: '#7fd0ff' };
+STATS.heavy = { n: 'Lichtkolos', hp: 200, a: 22, d: 22, lo: 34, hi: 42, sp: 2, col: '#d08a30' };
+UNITS.flyer = { name: 'Zonnevalk', cost: 340, growth: 1, req: 'range', lv: 2, desc: 'Vliegt over alles heen.' };
+UNITS.heavy = { name: 'Lichtkolos', cost: 750, growth: 1, req: 'forge', lv: 2, desc: 'Zeer sterk maar langzaam.' };
+UPG.flyer = { name: 'Gouden Valk', req: 'range', c: { gold: 800, wood: 6, crystal: 5 }, cost: 440, st: { hp: 100, a: 18, d: 14, lo: 23, hi: 30, sp: 6, fly: true } };
+UPG.heavy = { name: 'Hemelkolos', req: 'forge', c: { gold: 1200, ore: 12, crystal: 8 }, cost: 1000, st: { hp: 250, a: 25, d: 25, lo: 40, hi: 50, sp: 2 } };
 BASEU.flyer = { st: Object.assign({}, STATS.flyer), name: UNITS.flyer.name, cost: UNITS.flyer.cost };
 BASEU.heavy = { st: Object.assign({}, STATS.heavy), name: UNITS.heavy.name, cost: UNITS.heavy.cost };
 UNAME.good.flyer = ['Zonnevalk', 'Gouden Valk']; UNAME.good.heavy = ['Lichtkolos', 'Hemelkolos'];
@@ -3155,8 +3155,8 @@ function drawUnitsTab() {
     const u = UNITS[id], lock = uLocked(id); rowBg(12, y, 296, 24);
     iconFit(id, 15, y + 1, 22, 22); smallBadge(id, y);
     txt(bc, u.name, 42, y + 8, 11, '#fff', 'left', 700);
-    txt(bc, lock ? uLockText(id) : (s.up[id] ? 'Verbeterde eenheid' : u.desc), 42, y + 18, 8.5, '#f2d27a', 'left', 'italic 600');
-    if (!lock) { txt(bc, 'voorraad ' + (s.stock[id] | 0), 228, y + 8, 9, '#c9b890', 'right', 600); txt(bc, u.cost + ' goud', 228, y + 18, 9.5, '#fbe9b0', 'right', 700); }
+    txt(bc, lock ? uLockText(id) : (s.up[id] ? 'Verbeterde eenheid' : u.desc), 42, y + 18, 9.5, '#fff1cf', 'left', 600);
+    if (!lock) { txt(bc, 'voorraad ' + (s.stock[id] | 0), 228, y + 8, 9, '#e8d9b0', 'right', 700); txt(bc, u.cost + ' goud', 228, y + 18, 9.5, '#fbe9b0', 'right', 700); }
     button('Koop', 238, y + 3, 64, 18, () => Rules.recruit(id), !lock && (s.stock[id] | 0) > 0 && s.gold >= u.cost);
     y += 25;
   }
@@ -3167,8 +3167,8 @@ function drawUpgTab() {
     const U = UPG[id], B = BASEU[id], lock = !bltL(U.req) || (UNITS[id].lv && bltL(UNITS[id].req) < UNITS[id].lv), done = !!s.up[id]; rowBg(12, y, 296, 24);
     iconFit(id, 15, y + 1, 22, 22);
     txt(bc, U.name, 42, y + 8, 11, '#fff', 'left', 700);
-    txt(bc, 'HP ' + B.st.hp + '→' + U.st.hp + ' Aanv ' + B.st.a + '→' + U.st.a + ' Verd ' + B.st.d + '→' + U.st.d, 118, y + 8, 8, '#9fe08f', 'left', 'italic 600');
-    if (done) txt(bc, 'Leger is verbeterd', 42, y + 18, 8.5, '#9fe08f', 'left', 'italic 600'); else if (lock) txt(bc, 'Bouw eerst: ' + BUILD[U.req].name + (UNITS[id].lv > 1 ? ' niv ' + UNITS[id].lv : ''), 42, y + 18, 8.5, '#f2d27a', 'left', 'italic 600'); else costRow(bc, 42, y + 18, U.c);
+    txt(bc, 'HP ' + B.st.hp + '→' + U.st.hp + ' Aanv ' + B.st.a + '→' + U.st.a + ' Verd ' + B.st.d + '→' + U.st.d, 118, y + 8, 8.5, '#b8f5a8', 'left', 700);
+    if (done) txt(bc, 'Leger is verbeterd', 42, y + 18, 9.5, '#b8f5a8', 'left', 600); else if (lock) txt(bc, 'Bouw eerst: ' + BUILD[U.req].name + (UNITS[id].lv > 1 ? ' niv ' + UNITS[id].lv : ''), 42, y + 18, 9.5, '#fff1cf', 'left', 600); else costRow(bc, 42, y + 18, U.c);
     if (done) txt(bc, 'Klaar', 302, y + 12, 10, '#9fe08f', 'right', 700); else button('Upgrade', 238, y + 3, 64, 18, () => Rules.upgrade(id), !lock && canPay(U.c));
     y += 25;
   }
@@ -3194,6 +3194,92 @@ function drawMarketTab() {
   }
   txt(bc, MARKET.msg || 'Tik op Koop of Verk. om te ruilen.', 160, y + 6, 9, '#fbe9b0', 'center', 600);
 }
+/* ================= v69: slimmere vijandelijke held ================= */
+const AI = { ret: 1.2, go: 0.95, cap: 1.9, grow: 0.12 };
+const stacksPow = (st, h, d) => st.reduce((t, x) => t + x.n * unitValue(x.id), 0) * (1 + 0.04 * h + 0.02 * d);
+function aiStrengths(f, H) {
+  const s = Rules.s, e = s.eh, army = s.army || {}; let me = 0;
+  for (const id in army) if (STATS[id]) me += (army[id] | 0) * unitValue(id);
+  const pp = me * (1 + 0.04 * (H.atk || 0) + 0.02 * (H.def || 0)) * 1.1;
+  return { pp, pe: stacksPow(f.stacks || [], e.atk || HEROES[e.id].atk, e.def || HEROES[e.id].def) };
+}
+function aiFortify(f) {
+  const s = Rules.s, goal = buildArmy(s.day, 1);
+  goal.forEach(t => {
+    const x = f.stacks.find(y => y.id === t.id), cap = Math.ceil(t.n * AI.cap), add = Math.max(1, Math.round(t.n * AI.grow));
+    if (!x) f.stacks.push({ id: t.id, n: Math.min(cap, add) }); else x.n = Math.min(cap, x.n + add);
+  });
+  f.n = f.stacks.reduce((a, x) => a + x.n, 0);
+}
+const _ht69 = heroTurns;
+heroTurns = function () {
+  const s = Rules.s, e = s.eh, H = s.hero, f = s.foes.find(x => x.hero);
+  if (!f || e.state !== 'active' || H.down > 0 || !f.stacks) { e.mode = undefined; return _ht69(); }
+  const home = { x: ENEMY.x - 1, y: ENEMY.y }, atHome = Math.abs(f.x - home.x) + Math.abs(f.y - home.y) <= 1, dP = Math.abs(f.x - H.x) + Math.abs(f.y - H.y);
+  if (e.brave > 0) { e.brave--; return _ht69(); }
+  const { pp, pe } = aiStrengths(f, H);
+  if (pp <= 0) e.mode = undefined;
+  else if (e.mode !== 'retreat' && pp > pe * AI.ret) { e.mode = 'retreat'; e.wait = 0; s.msg = e.name + ' trekt zich terug om zijn leger te versterken.'; }
+  else if (e.mode === 'retreat' && pe >= pp * AI.go) { e.mode = undefined; s.msg = e.name + ' heeft zijn leger versterkt en rukt weer op!'; }
+  if (e.mode !== 'retreat') return _ht69();
+  const hardCap = f.stacks.every(x => { const t = buildArmy(s.day, 1).find(y => y.id === x.id); return t && x.n >= Math.ceil(t.n * AI.cap); });
+  if (atHome && dP <= 3) { e.mode = undefined; return _ht69(); }      // in het nauw: verdedig en val aan
+  if (atHome && hardCap) { e.wait = (e.wait | 0) + 1; if (e.wait > 10) { e.wait = 0; e.brave = 10; e.mode = undefined; s.msg = e.name + ' verliest zijn geduld en valt aan!'; return _ht69(); } }
+  if (H.down > 0) return _ht69();
+  const mt = mineTarget; mineTarget = () => null;
+  const sx = H.x, sy = H.y; H.x = home.x; H.y = home.y;
+  try { _ht8(); } finally { H.x = sx; H.y = sy; mineTarget = mt; }
+  if (s.pendingBattle === f) { s.pendingBattle = null; s.msg = (s.msg || '').replace(e.name + ' valt je aan!', '').trim(); }
+  if (Math.abs(f.x - home.x) + Math.abs(f.y - home.y) <= 1) aiFortify(f);
+  foeTurns();
+};
+const _gl69 = goalLine;
+goalLine = function () { const s = Rules.s, e = s.eh; if (e.state === 'active' && e.mode === 'retreat') return e.name + ' versterkt zich in zijn kasteel  ·  dag ' + s.day + '/' + MAXDAY; return _gl69(); };
+try { globalThis.__v69 = { aiStrengths, aiFortify, AI }; } catch (e2) {}
+/* ================= v71: moeilijkheidsgraad ================= */
+const DIFFS = [
+  { n: 'Makkelijk', d: 'Kleinere legers, vijand komt later', army: .7, wild: .75, hb: -1, spawn: 9, gold: 400, ai: { ret: 99, cap: 1.3, grow: .08 } },
+  { n: 'Normaal', d: 'Zoals het bedoeld is', army: 1, wild: 1, hb: 0, spawn: 6, gold: 0, ai: { ret: 1.2, cap: 1.9, grow: .12 } },
+  { n: 'Moeilijk', d: 'Grotere legers, sterkere vijand', army: 1.3, wild: 1.25, hb: 1, spawn: 5, gold: 0, ai: { ret: 1.2, cap: 2.1, grow: .14 } },
+  { n: 'Super moeilijk', d: 'Enorme legers, vijand sneller, minder goud', army: 1.7, wild: 1.5, hb: 2, spawn: 4, gold: -200, ai: { ret: 1.05, cap: 2.6, grow: .2 } }
+];
+const DF = s => DIFFS[(s && s.diff != null) ? s.diff : 1] || DIFFS[1];
+function applyDiffAI(s) { Object.assign(AI, DF(s).ai); }
+const _init71 = Rules.init;
+Rules.init = function (h) {
+  const r = _init71.call(this, h), s = this.s, D = DIFFS[ui.diff != null ? ui.diff : 1] || DIFFS[1]; s.diff = DIFFS.indexOf(D);
+  s.gold = Math.max(0, s.gold + D.gold);
+  if (D.wild !== 1) for (const f of s.foes) if (!f.hero) { if (f.stacks) { f.stacks.forEach(x => { x.n = Math.max(1, Math.round(x.n * D.wild)); }); f.n = f.stacks.reduce((a, x) => a + x.n, 0); } else if (f.n) f.n = Math.max(1, Math.round(f.n * D.wild)); }
+  applyDiffAI(s); return r;
+};
+const _lg71 = loadGame; loadGame = function () { const ok = _lg71(); if (ok) applyDiffAI(Rules.s); return ok; };
+const _ba71 = buildArmy; buildArmy = function (day, k) { return _ba71(day, k * DF(Rules.s).army); };
+const _ht71 = heroTurns;
+heroTurns = function () {
+  const s = Rules.s, e = s.eh, D = DF(s);
+  if (e && e.state === 'wait') {
+    if (s.day < D.spawn) { const H = s.hero; s.pendingBattle = null; if (H.down > 0) { H.down--; if (!H.down) { H.x = CASTLE.x; H.y = CASTLE.y; H.sp = maxSp(H); s.msg = 'Je held is teruggekeerd in het kasteel!'; } } foeTurns(); return; }
+    if (s.day < 6) { s.pendingBattle = null; spawnEnemy(true); }
+  }
+  const r = _ht71();
+  if (e && e.state === 'active' && D.hb) { e.atk = Math.max(0, (e.atk | 0) + D.hb); e.def = Math.max(0, (e.def | 0) + D.hb); }
+  return r;
+};
+const _pb71 = drawPickBottom;
+drawPickBottom = function () {
+  if (ui.pstep !== 'diff') return _pb71();
+  buttons = []; mapBox = null; panelBg(); if (ui.diff == null) ui.diff = 1;
+  txt(bc, 'Kies de moeilijkheid', 160, 24, 17, '#f2d27a', 'center', 700);
+  DIFFS.forEach((D, i) => {
+    const x = 12, y = 36 + i * 38, w = 296, hh = 34, sel = ui.diff === i;
+    bc.fillStyle = sel ? 'rgba(80,12,18,.9)' : 'rgba(40,6,10,.7)'; bc.fillRect(x, y, w, hh); bc.strokeStyle = sel ? GOLD : 'rgba(217,178,74,.4)'; bc.lineWidth = sel ? 2 : 1; bc.strokeRect(x + 1, y + 1, w - 2, hh - 2);
+    txt(bc, D.n, x + 12, y + 14, 13, sel ? '#fff' : '#e8d9b0', 'left', 700); txt(bc, D.d, x + 12, y + 27, 9.5, sel ? '#f2d27a' : '#c9b890', 'left', 600);
+    buttons.push({ x, y, w, h: hh, on: () => { ui.diff = i; } });
+  });
+  button('Terug', 8, 200, 62, 28, () => { ui.pstep = 'hero'; }, true);
+  button('Begin met ' + HEROES[ui.pid].name, 78, 200, 234, 28, () => startGame(ui.pid), true);
+};
+try { globalThis.__v71 = { DIFFS, DF }; } catch (e3) {}
 /* ================= v62: meerdere helden (Taverne), wisselen, leger verdelen ================= */
 const HIRE = [0, 800, 1500], MAXH = 3;
 const hArmyN = H => { let n = 0; for (const k in H.army) n += H.army[k] | 0; return n; };
@@ -3205,10 +3291,13 @@ function heroLink(s) {
   s.army = s.hero.army;
   if (!s.hero.eq) s.hero.eq = s.eq || {};
   s.eq = s.hero.eq;
-  for (const H of s.heroes) { H.eq = H.eq || {}; H.army = H.army || {}; for (const id of ['spear', 'bow', 'knight', 'flyer', 'heavy']) H.army[id] = H.army[id] | 0; }
+  if (!s.hero.inv) s.hero.inv = s.inv || [];
+  s.inv = s.hero.inv;
+  for (const H of s.heroes) { H.eq = H.eq || {}; H.inv = H.inv || []; H.army = H.army || {}; for (const id of ['spear', 'bow', 'knight', 'flyer', 'heavy']) H.army[id] = H.army[id] | 0; }
 }
 const _init63 = Rules.init; Rules.init = function (id) { const r = _init63.call(this, id); heroLink(this.s); return r; };
 const _lg63 = loadGame; loadGame = function () { const ok = _lg63(); if (ok) { heroLink(Rules.s); fixUnits(Rules.s); } return ok; };
+const hirePool = () => (pFac() === 'dark' ? DARK : GOOD).filter(id => !Rules.s.heroes.some(h => h.id === id));
 const hirePrice = () => { const n = Rules.s.heroes.length; return n >= MAXH ? 0 : HIRE[n]; };
 function setActive(i) {
   const s = Rules.s; if (!s.heroes[i] || i === s.active) return; s.active = i; heroLink(s); ui.path = null; ui.cam = null; ui.sel = null;
@@ -3218,13 +3307,13 @@ function setActive(i) {
 }
 function cycleHero() { const s = Rules.s; if (s.heroes.length < 2) return; setActive((s.active + 1) % s.heroes.length); }
 let HMSG = '';
-function hireHero() {
+function hireHero(pid) {
   const s = Rules.s, p = hirePrice(); if (!p) { HMSG = 'Je hebt al ' + MAXH + ' helden.'; return; }
   if (!Rules.onCastle()) { HMSG = 'Je actieve held moet in het kasteel zijn.'; return; }
   if (s.gold < p) { HMSG = 'Te weinig goud (' + p + ').'; return; }
-  const pool = (pFac() === 'dark' ? DARK : GOOD).filter(id => !s.heroes.some(h => h.id === id)); if (!pool.length) return;
-  const id = pool[0], D = HEROES[id]; s.gold -= p;
-  s.heroes.push({ id, dir: 'd', x: CASTLE.x, y: CASTLE.y, mp: D.mp, max: D.mp, name: D.name, lvl: 1, xp: 0, atk: D.atk, def: D.def, pow: D.pow, know: D.know, sp: 10 * D.know, down: 0, army: { spear: 0, bow: 0, knight: 0, flyer: 0, heavy: 0 }, eq: {} });
+  const pool = hirePool(); if (!pool.length) return;
+  const id = pool.includes(pid) ? pid : pool[0], D = HEROES[id]; s.gold -= p;
+  s.heroes.push({ id, dir: 'd', x: CASTLE.x, y: CASTLE.y, mp: D.mp, max: D.mp, name: D.name, lvl: 1, xp: 0, atk: D.atk, def: D.def, pow: D.pow, know: D.know, sp: 10 * D.know, down: 0, army: { spear: 0, bow: 0, knight: 0, flyer: 0, heavy: 0 }, eq: {}, inv: [] });
   HMSG = D.name + ' sluit zich bij je aan! Verdeel je leger via Leger.';
 }
 const sameTile = (a, b) => a.x === b.x && a.y === b.y;
@@ -3233,7 +3322,7 @@ function drawHeroesTab() {
   for (let i = 0; i < MAXH; i++, y += 40) {
     rowBg(12, y, 296, 38); const H = s.heroes[i];
     if (!H) { txt(bc, 'Vrije plek', 56, y + 14, 11, '#a99', 'left', 700); txt(bc, 'Taverne: huur een extra held', 56, y + 27, 8.5, '#c9b890', 'left', 'italic 600');
-      if (i === s.heroes.length) button('Huur ' + hirePrice(), 232, y + 10, 70, 18, hireHero, Rules.onCastle() && s.gold >= hirePrice()); continue; }
+      if (i === s.heroes.length) button('Kies held', 232, y + 10, 70, 18, () => { ui.hp = 0; ui.panel = 'hire'; HMSG = ''; }, Rules.onCastle() && s.gold >= hirePrice()); continue; }
     portrait(bc, H.id, 15, y + 2, 34, 34, H.down > 0); const act = i === s.active, at = H.x === CASTLE.x && H.y === CASTLE.y;
     txt(bc, H.name + (act ? ' (actief)' : ''), 56, y + 10, 10.5, act ? '#9fe08f' : '#fff', 'left', 700);
     txt(bc, 'niv ' + (H.lvl || 1) + '  leger ' + hArmyN(H) + '  stappen ' + H.mp + '/' + H.max, 56, y + 22, 8.5, '#fbe9b0', 'left', 600);
@@ -3257,6 +3346,21 @@ function eqMove(sl, toP) {
   to.eq[sl] = k; withHero(to, () => Rules.applyItem(k, 1));
 }
 const _es63 = eqSum; eqSum = function (a) { const s = Rules.s; if (a !== 'gold' || !s || !s.heroes || s.heroes.length < 2) return _es63(a); let n = 0; for (const H of s.heroes) for (const sl in H.eq) if (H.eq[sl] && ITEMS[H.eq[sl]]) n += ITEMS[H.eq[sl]].st.gold | 0; return n; };
+function bagMove(i, fromA) {
+  const s = Rules.s, A = s.hero, B = s.heroes[ui.xp], from = fromA ? A : B, to = fromA ? B : A; if (!from.inv[i] || to.inv.length >= 24) return;
+  to.inv.push(from.inv.splice(i, 1)[0]);
+}
+function drawXferBag() {
+  const s = Rules.s, A = s.hero, B = s.heroes[ui.xp], per = 5, pages = Math.max(1, Math.ceil(Math.max(A.inv.length, B.inv.length) / per)); ui.bp = Math.max(0, Math.min(ui.bp | 0, pages - 1));
+  txt(bc, A.inv.length + '/24', 148, 29, 8.5, '#e8d9b0', 'right', 600); txt(bc, B.inv.length + '/24', 308, 29, 8.5, '#e8d9b0', 'right', 600);
+  for (let j = 0; j < per; j++) {
+    const y = 38 + j * 26, i = ui.bp * per + j;
+    [[A, 12, true], [B, 162, false]].forEach(([H, x, fa]) => { const k = H.inv[i]; if (k) button(ITEMS[k].n.slice(0, 17), x, y, 146, 23, () => bagMove(i, fa), (fa ? B : A).inv.length < 24); else { rowBg(x, y, 146, 23); } });
+  }
+  button('<', 100, 170, 40, 20, () => { ui.bp = Math.max(0, ui.bp - 1); }, ui.bp > 0); button('>', 180, 170, 40, 20, () => { ui.bp++; }, ui.bp < pages - 1);
+  txt(bc, 'blz ' + (ui.bp + 1) + '/' + pages, 160, 180, 9, '#e8d9b0', 'center', 700);
+  txt(bc, 'Tik op een item om het aan de ander te geven.', 160, 198, 9, '#f2d27a', 'center', 600);
+}
 function drawXferEq() {
   const s = Rules.s, A = s.hero, B = s.heroes[ui.xp]; let y = 36;
   for (const sl of ISLOT) {
@@ -3269,8 +3373,9 @@ function drawXferEq() {
 }
 function drawXfer() {
   const s = Rules.s, A = s.hero, B = s.heroes[ui.xp]; buttons = []; mapBox = null; panelBg();
-  const em = ui.xmode === 'eq'; button('Leger', 60, 3, 90, 18, () => { ui.xmode = 'army'; }, em); button('Uitrusting', 170, 3, 90, 18, () => { ui.xmode = 'eq'; }, !em);
-  txt(bc, A.name, em ? 92 : 62, 29, 10, '#9fe08f', 'center', 700); txt(bc, B.name, em ? 252 : 232, 29, 10, '#9fe08f', 'center', 700);
+  const em = ui.xmode === 'eq'; const xm = ui.xmode || 'army'; button('Leger', 14, 3, 94, 18, () => { ui.xmode = 'army'; }, xm !== 'army'); button('Uitrusting', 113, 3, 94, 18, () => { ui.xmode = 'eq'; }, xm !== 'eq'); button('Rugzak', 212, 3, 94, 18, () => { ui.xmode = 'bag'; ui.bp = 0; }, xm !== 'bag');
+  txt(bc, A.name, em ? 92 : xm === 'bag' ? 85 : 62, 29, 10, '#9fe08f', 'center', 700); txt(bc, B.name, em ? 252 : xm === 'bag' ? 235 : 232, 29, 10, '#9fe08f', 'center', 700);
+  if (xm === 'bag') { drawXferBag(); button('Terug', 8, 210, 304, 24, () => { ui.panel = 'castle'; ui.tab = 'heroes'; ui.remote = !Rules.onCastle(); }, true); return; }
   if (em) { drawXferEq(); txt(bc, 'De rugzak is gedeeld. Wisselen: de ander krijgt jouw item terug.', 160, 197, 8.5, '#f2d27a', 'center', 600); button('Terug', 8, 210, 304, 24, () => { ui.panel = 'castle'; ui.tab = 'heroes'; ui.remote = !Rules.onCastle(); }, true); return; }
   let y = 38;
   for (const id of UORDER) {
@@ -3283,7 +3388,27 @@ function drawXfer() {
   txt(bc, 'Totaal: ' + hArmyN(A) + ' en ' + hArmyN(B) + '. Een held zonder leger kan niet vechten.', 160, 197, 8.5, '#f2d27a', 'center', 600);
   button('Terug', 8, 210, 304, 24, () => { ui.panel = 'castle'; ui.tab = 'heroes'; ui.remote = !Rules.onCastle(); if (!ui.remote) {} else ui.panel = 'castle'; }, true);
 }
+function drawHire() {
+  const s = Rules.s, pool = hirePool(); buttons = []; mapBox = null; panelBg(); ui.hp = Math.min(ui.hp | 0, pool.length - 1);
+  txt(bc, 'Kies een held voor de Taverne', 160, 20, 14, '#f2d27a', 'center', 700);
+  pool.forEach((id, i) => {
+    const D = HEROES[id], SP = SPELLS[D.spell], x = 8 + i * 156, y = 30, w = 150, hh = 144, sel = i === ui.hp;
+    bc.fillStyle = sel ? 'rgba(80,12,18,.9)' : 'rgba(30,8,10,.9)'; bc.fillRect(x, y, w, hh); bc.strokeStyle = sel ? GOLD : 'rgba(217,178,74,.4)'; bc.lineWidth = sel ? 2 : 1; bc.strokeRect(x + 1, y + 1, w - 2, hh - 2);
+    const im = IM['b_' + id]; if (okI('b_' + id)) { const k = Math.min(86 / im.naturalHeight, 62 / im.naturalWidth), bw = im.naturalWidth * k, bh = im.naturalHeight * k; bc.drawImage(im, x + 33 - bw / 2, y + 6 + (86 - bh), bw, bh); }
+    txt(bc, D.name, x + 68, y + 16, 12, '#fff', 'left', 700);
+    wrap(D.title, 15).slice(0, 2).forEach((l, j) => txt(bc, l, x + 68, y + 28 + j * 10, 9, '#f2d27a', 'left', 600));
+    [['Aanval', D.atk], ['Verdediging', D.def], ['Kracht', D.pow], ['Kennis', D.know]].forEach((r, j) => { txt(bc, r[0], x + 68, y + 54 + j * 11, 9, '#e8d9b0', 'left', 600); txt(bc, '' + r[1], x + w - 8, y + 54 + j * 11, 9.5, '#fff', 'right', 700); });
+    txt(bc, 'Spreuk: ' + SP.n, x + 6, y + 104, 9, '#9ec8ff', 'left', 700);
+    wrap(D.power, 30).slice(0, 3).forEach((l, j) => txt(bc, l, x + 6, y + 116 + j * 9.5, 8.5, '#b8f5a8', 'left', 600));
+    buttons.push({ x, y, w, h: hh, on: () => { ui.hp = i; } });
+  });
+  const cur = pool[ui.hp];
+  button('Huur ' + (cur ? HEROES[cur].name : '') + ' (' + hirePrice() + ')', 8, 182, 206, 28, () => { hireHero(cur); ui.panel = 'castle'; ui.tab = 'heroes'; }, !!cur && s.gold >= hirePrice() && Rules.onCastle());
+  button('Terug', 218, 182, 94, 28, () => { ui.panel = 'castle'; ui.tab = 'heroes'; }, true);
+  txt(bc, 'Prijs: ' + hirePrice() + ' goud  \u00b7  je hebt ' + s.gold, 160, 224, 10, '#f2d27a', 'center', 600);
+}
 const _db63 = drawBottom; drawBottom = function () {
+  if (ui.panel === 'hire') { if (!Rules.onCastle() || !hirePool().length) ui.panel = 'castle'; else { drawHire(); return; } }
   if (ui.panel === 'xfer') { const s = Rules.s, B = s.heroes[ui.xp]; if (B && sameTile(B, s.hero)) { drawXfer(); return; } ui.panel = Rules.onCastle() || ui.remote ? 'castle' : 'walk'; }
   _db63();
 };
@@ -3313,12 +3438,13 @@ const _dwb63 = drawWalkBottom; drawWalkBottom = function () {
 const _mt63 = mapTap;
 mapTap = function (tx, ty) {
   const s = Rules.s;
-  if (ui.panel === 'xfer') return;
+  if (ui.panel === 'xfer' || ui.panel === 'hire') return;
   if (s.heroes && s.heroes.length > 1 && ui.mode === 'map' && !ui.walking && ui.panel === 'walk') { const i = s.heroes.findIndex((H, j) => j !== s.active && H.x === tx && H.y === ty && !sameTile(H, s.hero)); if (i >= 0) { setActive(i); render(); return; } }
   _mt63(tx, ty);
 };
 addEventListener('keydown', e => {
   const k = (e.key || '').toLowerCase();
+  if (ui.mode === 'map' && ui.panel === 'hire' && k === 'backspace') { ui.panel = 'castle'; ui.tab = 'heroes'; render(); return; }
   if (ui.mode === 'map' && ui.panel === 'xfer' && k === 'backspace') { ui.panel = 'castle'; ui.tab = 'heroes'; ui.remote = !Rules.onCastle(); render(); return; }
   if (k !== 'tab' || ui.mode !== 'map' || ui.walking || (ui.panel !== 'walk' && ui.panel !== 'castle')) return;
   if (e.preventDefault) e.preventDefault(); cycleHero(); render();
@@ -3351,7 +3477,15 @@ heroTurns = function () {
     if (s.pendingBattle) { s.active = s.heroes.indexOf(ch); ui.cam = null; ui.path = null; } else { s.hero = act; s.army = act.army; }
   }
 };
-try { globalThis.__v62 = { heroLink, eqMove, hireHero, setActive, cycleHero, xferMove, hArmyN, drawHeroesTab, drawXfer }; } catch (e) {}
+try { globalThis.__v62 = { heroLink, eqMove, bagMove, hireHero, setActive, cycleHero, xferMove, hArmyN, drawHeroesTab, drawXfer }; } catch (e) {}
+/* v66: sprite-formaat/kijkrichting + leesbare rijen */
+HIRES.dflyer = 1.75; HIRES.dheavy = 1.75; HIRES.flyer = 1.75; HIRES.heavy = 1.75;
+FACE_LEFT.wolf = 1; FACE_LEFT.ogre = 1;
+rowBg = function (x, y, w, h) { bc.fillStyle = 'rgba(34,10,14,.94)'; bc.fillRect(x, y, w, h); bc.strokeStyle = 'rgba(217,178,74,.8)'; bc.lineWidth = 1; bc.strokeRect(x + .5, y + .5, w - 1, h - 1); };
+FACE_LEFT.goblin = 0; FACE_LEFT.gobarcher = 0;
+/* v68: balans van kosten */
+const BAL = { spear: [50, 75], bow: [80, 120], knight: [350, 450] };
+for (const id in BAL) { UNITS[id].cost = BAL[id][0]; BASEU[id].cost = BAL[id][0]; UPG[id].cost = BAL[id][1]; }
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
