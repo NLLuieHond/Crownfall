@@ -3327,11 +3327,11 @@ try { globalThis.__v75 = { isHum }; } catch (e5) {}
 
 /* ================= v78: vierde factie: De Hoge Elfen ================= */
 Object.assign(HEROES, {
-  sterrenweefster: { name: 'Sterrenweefster', title: 'Magiër van de Sterren', atk: 2, def: 1, pow: 4, know: 4, mp: 8, w: [15, 10, 40, 35], start: { spear: 6, bow: 6, knight: 0 }, hook: 'sun', spell: 'rain',
+  sterrenweefster: { name: 'Silia', title: 'Sterrenweefster', atk: 2, def: 1, pow: 4, know: 4, mp: 8, w: [15, 10, 40, 35], start: { spear: 6, bow: 6, knight: 0 }, hook: 'sun', spell: 'rain',
                      power: 'Sterrenstroom: elke dag +3 extra spreukpunten.' },
-  hogemagier:      { name: 'Hoge Magiër', title: 'Meester van de Arcane', atk: 1, def: 3, pow: 4, know: 4, mp: 7, w: [10, 25, 35, 30], start: { spear: 8, bow: 4, knight: 0 }, hook: 'ward', spell: 'heal',
+  hogemagier:      { name: 'Fearan', title: 'Hoge Magiër', atk: 1, def: 3, pow: 4, know: 4, mp: 7, w: [10, 25, 35, 30], start: { spear: 8, bow: 4, knight: 0 }, hook: 'ward', spell: 'heal',
                      power: 'Arcane Wacht: je eenheden krijgen 10% minder schade.' },
-  hemelzwaard:     { name: 'Hemelzwaard', title: 'Elite Zwaardmeester', atk: 4, def: 3, pow: 1, know: 2, mp: 9, w: [45, 30, 10, 15], start: { spear: 8, bow: 2, knight: 1 }, hook: 'swift', spell: 'fury',
+  hemelzwaard:     { name: 'Nyren', title: 'Hemelzwaard', atk: 4, def: 3, pow: 1, know: 2, mp: 9, w: [45, 30, 10, 15], start: { spear: 8, bow: 2, knight: 1 }, hook: 'swift', spell: 'fury',
                      power: 'Snelle Klingen: de eenheden van deze held zijn +2 sneller.' }
 });
 FACS.elf = ELF; FACLIST.push('elf');
