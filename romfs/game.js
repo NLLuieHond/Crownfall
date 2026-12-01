@@ -2364,9 +2364,10 @@ function vaultReward(s, x, y) {
 function visitSite(s) {
   const h = s.hero, i = (s.sites || []).findIndex(q => q.x === h.x && q.y === h.y && !q.g); if (i < 0) return '';
   const q = s.sites[i]; let m = '';
-  if (q.t === 'vault') { m = vaultReward(s, q.x, q.y); s.sites.splice(i, 1); stOf(s).sites++; }
-  else if (q.t === 'wind') { h.mp += 5; m = 'Windaltaar: +5 stappen vandaag!'; s.sites.splice(i, 1); stOf(s).sites++; }
-  else if (SBUF[q.t]) { const B = SBUF[q.t]; h[B.k] += B.v; (s.buffs = s.buffs || []).push({ k: B.k, v: B.v, d: B.d, n: B.n }); m = B.n + ': +' + B.v + ' ' + STATNAME[B.k].toLowerCase() + ' voor ' + B.d + ' dagen!'; s.sites.splice(i, 1); stOf(s).sites++; }
+  if (q.used) return SITEN[q.t] + (q.t === 'lib' || q.t === 'stat' || q.t === 'wall' || q.t === 'well' ? ': je hebt hier al van geleerd.' : ': al bezocht.');
+  if (q.t === 'vault') { m = vaultReward(s, q.x, q.y); q.used = 1; stOf(s).sites++; }
+  else if (q.t === 'wind') { h.mp += 5; m = 'Windaltaar: +5 stappen vandaag!'; q.used = 1; stOf(s).sites++; }
+  else if (SBUF[q.t]) { const B = SBUF[q.t]; h[B.k] += B.v; (s.buffs = s.buffs || []).push({ k: B.k, v: B.v, d: B.d, n: B.n }); m = B.n + ': +' + B.v + ' ' + STATNAME[B.k].toLowerCase() + ' voor ' + B.d + ' dagen!'; q.used = 1; stOf(s).sites++; }
   else if (!q.used) {
     q.used = 1; stOf(s).sites++;
     if (q.t === 'lib') { h.know++; m = 'Oude bibliotheek: +1 kennis!'; } else if (q.t === 'stat') { h.atk++; m = 'Strijdstandbeeld: +1 aanval!'; }
@@ -2392,7 +2393,7 @@ Rules.captureAt = function (x, y) {
   const i = (s.sites || []).findIndex(q => q.x === x && q.y === y && q.g);
   if (i >= 0) {
     const q = s.sites[i]; stOf(s).sites++;
-    if (q.t === 'vault') { m = (m ? m + ' ' : '') + vaultReward(s, x, y); s.sites.splice(i, 1); }
+    if (q.t === 'vault') { m = (m ? m + ' ' : '') + vaultReward(s, x, y); q.used = 1; q.g = 0; }
     else { m = (m ? m + ' ' : '') + 'De bergpas is vrij! Achter de bergen ligt een verborgen schat.'; s.sites.splice(i, 1); reveal(s, x, y + (y > MH / 2 ? -2 : 2), 4); }
   }
   if (s.fort && s.fort.x === x && s.fort.y === y && !s.fort.own) { s.fort.own = 1; reveal(s, x, y, 5); m = (m ? m + ' ' : '') + 'Wachtburcht veroverd! Loop erheen en tik op je held om er tot 3 gebouwen neer te zetten.'; }
@@ -2698,7 +2699,7 @@ function drawSpellMenu(H, b, mine) {
   });
   button('Terug', 8, 210, 304, 24, () => { b.menu = false; }, true);
 }
-const spellInfo = (H, b) => 'Spreuken over: ' + castLeft(b) + '.';
+let spellInfo = (H, b) => 'Spreuken over: ' + castLeft(b) + '.';
 /* --- voetstappen: Uit / Zacht / Normaal --- */
 const STEPN49 = ['Uit', 'Zacht', 'Normaal'];
 AUD.v = 2;
@@ -3927,6 +3928,34 @@ drawHeroTab = function () {
   _dht(); const H = Rules.s.hero, have = SKK.filter(k => skLv(H, k) > 0);
   rowBg(12, 171, 296, 14); txt(bc, have.length ? have.map(k => (have.length > 3 ? SKL[k].n.slice(0, 5) : SKL[k].n) + ' ' + skLv(H, k)).join(' · ') : 'Vaardigheden: kies er een bij je volgende level-up', 18, 181, have.length > 3 ? 8 : 9, have.length ? '#9fe08f' : '#c9b890', 'left', 600);
 };
+/* ===== v93: spreuken zijn een hulpmiddel: totale spreukschade per gevecht is begrensd ===== */
+const SPBUD = .35;
+const _bsSP = Battle.start;
+Battle.start = function () {
+  const r = _bsSP.apply(this, arguments), b = this.b;
+  if (b && b.st) { let hp = 0; for (const u of b.st) if (u.side === 1) hp += u.n * STATS[u.id].hp; b.spBud = Math.round(hp * SPBUD); b.spUsed = 0; }
+  return r;
+};
+const _hSP = hurt;
+hurt = function (u, dm) {
+  const b = Battle.b;
+  if (b && b.inSp && u.side === 1 && dm > 0 && b.spBud != null) {
+    const left = Math.max(0, b.spBud - (b.spUsed | 0)), d = Math.min(dm, left); b.spUsed = (b.spUsed | 0) + d; if (d < dm) b.spCap = 1; dm = d; if (dm <= 0) return 0;
+  }
+  return _hSP(u, dm);
+};
+const _bc2 = Battle.cast, _bca2 = Battle.castAll;
+const inSpell = (self, f, a) => {
+  const b = self.b; b.inSp = 1; b.spCap = 0;
+  try { return f.apply(self, a); } finally { b.inSp = 0; if (b.spBud != null && b.log && b.spCap) b.log += ' Spreukschade is op voor dit gevecht.'; }
+};
+Battle.cast = function () { return inSpell(this, _bc2, arguments); };
+Battle.castAll = function () { return inSpell(this, _bca2, arguments); };
+const _siSP = spellInfo;
+spellInfo = (H, b) => _siSP(H, b) + (b.spBud != null ? ' Spreukschade over: ' + Math.max(0, b.spBud - (b.spUsed | 0)) + '.' : '');
+/* ===== melding bij opslaan ===== */
+const _osv = optSave;
+optSave = function () { if (!Rules.s) return; OPT.msg = 'Bezig met opslaan...'; setTimeout(() => { _osv(); render(); }, 60); };
 /* ===== m_perf: prestaties ===== */
 const tileFill = (q, img, sz, w, h, oy) => { for (let y = -(oy % sz); y < h; y += sz) for (let x = 0; x < w; x += sz) q.drawImage(img, x, y); };
 buildTerrain = function () {
