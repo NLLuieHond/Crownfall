@@ -512,7 +512,7 @@ function drawSprite(c, id, side, cx, cy, R) {
   (F[id] || F.goblin)(); c.restore();
 }
 function drawUnit(c, s, cx, cy, R) {
-  drawSprite(c, s.id, s.side, cx, cy - R * .05, R);
+  drawSprite(c, s.id, (s.fc != null && s.fx === s.x && s.fy === s.y) ? s.fc : s.side, cx, cy - R * .05, R);
   const t = '' + s.n, w = t.length * R * .38 + R * .5, h = R * .55, bx = cx + R * .75 - w, by = cy + R * .4;
   c.fillStyle = 'rgba(10,12,20,.85)'; c.fillRect(bx, by, w, h);
   c.strokeStyle = s.side ? '#d33' : '#39f'; c.lineWidth = 1; c.strokeRect(bx + .5, by + .5, w - 1, h - 1);
@@ -632,7 +632,7 @@ function drawTile(c, t, x, y, px, py) {
   }
 }
 function drawUnit(c, s, cx, cy, R) {
-  drawSprite(c, s.id, s.side, cx, cy - R * .05, R);
+  drawSprite(c, s.id, (s.fc != null && s.fx === s.x && s.fy === s.y) ? s.fc : s.side, cx, cy - R * .05, R);
   const t = '' + s.n, w = t.length * R * .38 + R * .5, h = R * .55, bx = cx + R * .75 - w, by = cy + R * .4;
   c.fillStyle = s.side ? '#9a1c1c' : '#5b2a8f'; c.fillRect(bx, by, w, h);
   c.strokeStyle = '#d8c8f0'; c.lineWidth = 1; c.strokeRect(bx + .5, by + .5, w - 1, h - 1);
@@ -1414,10 +1414,10 @@ drawPickBottom = function () {
     bc.strokeStyle = sel ? GOLD : 'rgba(217,178,74,.4)'; bc.lineWidth = sel ? 2 : 1; bc.strokeRect(x + 1, y + 1, w - 2, hh - 2);
     const bk = okI('b_' + id) ? 'b_' + id : 'h_' + id, im = IM[bk];
     if (okI(bk)) { const k = Math.min(82 / im.naturalHeight, 84 / im.naturalWidth, bk[0] === 'h' ? 1.6 : 9), bw = im.naturalWidth * k, bh = im.naturalHeight * k; bc.drawImage(im, x + w / 2 - bw / 2, y + 6 + (82 - bh), bw, bh); }
-    txt(bc, D.name, x + w / 2, y + 98, D.name.length > 11 ? 10 : 12, '#fff', 'center', 700);
-    wrap(D.title, 14).slice(0, 2).forEach((l, j) => txt(bc, l, x + w / 2, y + 110 + j * 10, 9, '#f2d27a', 'center', 'italic 600'));
-    txt(bc, 'Aanv ' + D.atk + '  Verd ' + D.def, x + w / 2, y + 134, 9, '#fbe9b0', 'center', 600);
-    txt(bc, 'Kracht ' + D.pow + '  Kennis ' + D.know, x + w / 2, y + 144, 9, '#fbe9b0', 'center', 600);
+    txt(bc, D.name, x + w / 2, y + 95, D.name.length > 11 ? 10 : 12, '#fff', 'center', 700);
+    wrap(D.title, 16).slice(0, 2).forEach((l, j) => txt(bc, l, x + w / 2, y + 107 + j * 10, 9, '#f2d27a', 'center', 'italic 600'));
+    txt(bc, 'Aanv ' + D.atk + '  Verd ' + D.def, x + w / 2, y + 127, 9, '#fbe9b0', 'center', 600);
+    txt(bc, 'Kracht ' + D.pow + '  Kennis ' + D.know, x + w / 2, y + 137, 9, '#fbe9b0', 'center', 600);
     buttons.push({ x, y, w, h: hh, on: () => { ui.pick = i; } });
   });
   button('Terug', 8, 200, 62, 28, () => { ui.pstep = 'fac'; }, true);
@@ -1450,10 +1450,10 @@ function drawPickBottom() {
     bc.strokeStyle = sel ? GOLD : 'rgba(217,178,74,.4)'; bc.lineWidth = sel ? 2 : 1; bc.strokeRect(x + 1, y + 1, w - 2, hh - 2);
     const im = IM['b_' + id];
     if (okI('b_' + id)) { const k = Math.min(82 / im.naturalHeight, 84 / im.naturalWidth), bw = im.naturalWidth * k, bh = im.naturalHeight * k; bc.drawImage(im, x + w / 2 - bw / 2, y + 6 + (82 - bh), bw, bh); }
-    txt(bc, D.name, x + w / 2, y + 98, D.name.length > 11 ? 10 : 12, '#fff', 'center', 700);
-    wrap(D.title, 14).slice(0, 2).forEach((l, j) => txt(bc, l, x + w / 2, y + 110 + j * 10, 9, '#f2d27a', 'center', 'italic 600'));
-    txt(bc, 'Aanv ' + D.atk + '  Verd ' + D.def, x + w / 2, y + 134, 9, '#fbe9b0', 'center', 600);
-    txt(bc, 'Kracht ' + D.pow + '  Kennis ' + D.know, x + w / 2, y + 144, 9, '#fbe9b0', 'center', 600);
+    txt(bc, D.name, x + w / 2, y + 95, D.name.length > 11 ? 10 : 12, '#fff', 'center', 700);
+    wrap(D.title, 16).slice(0, 2).forEach((l, j) => txt(bc, l, x + w / 2, y + 107 + j * 10, 9, '#f2d27a', 'center', 'italic 600'));
+    txt(bc, 'Aanv ' + D.atk + '  Verd ' + D.def, x + w / 2, y + 127, 9, '#fbe9b0', 'center', 600);
+    txt(bc, 'Kracht ' + D.pow + '  Kennis ' + D.know, x + w / 2, y + 137, 9, '#fbe9b0', 'center', 600);
     buttons.push({ x, y, w, h: hh, on: () => { ui.pick = i; } });
   });
   button('Begin met ' + HEROES[GOOD[ui.pick || 0]].name, 40, 200, 240, 28, () => startGame(GOOD[ui.pick || 0]), true);
@@ -3296,10 +3296,10 @@ drawPickBottom = function () {
     buttons.push({ x, y, w, h: hh, on: () => { ui.fac = f; } });
   });
   if (!ui.nrv) ui.nrv = 1;
-  txt(bc, 'Tegenstanders:', 78, 174, 10.5, '#fbe9b0', 'center', 600);
+  txt(bc, 'Tegenstanders:', 78, 171, 10.5, '#fbe9b0', 'center', 600);
   [1, 2, 3].forEach((q, i) => { const x = 140 + i * 44, y = 159, w = 40, hh = 22, sel = ui.nrv === q;
     bc.fillStyle = sel ? 'rgba(150,30,36,.95)' : 'rgba(40,6,10,.6)'; bc.fillRect(x, y, w, hh); bc.strokeStyle = sel ? GOLD : 'rgba(217,178,74,.4)'; bc.lineWidth = sel ? 2 : 1; bc.strokeRect(x + .5, y + .5, w - 1, hh - 1);
-    txt(bc, String(q), x + w / 2, y + 16, 13, sel ? '#fff' : '#e8d9b0', 'center', 700); buttons.push({ x, y, w, h: hh, on: () => { ui.nrv = q; } }); });
+    txt(bc, String(q), x + w / 2, y + hh / 2 + 1, 13, sel ? '#fff' : '#e8d9b0', 'center', 700); buttons.push({ x, y, w, h: hh, on: () => { ui.nrv = q; } }); });
   button('Verder met ' + FACINFO[fac].n, 40, 184, 240, 30, () => { ui.pstep = 'hero'; ui.pick = 0; }, true);
 };
 /* ---- speciale krachten van de Mensen ---- */
@@ -4089,6 +4089,25 @@ function beginGame(pid) {
   setTimeout(() => { LOADING = 0; startGame(pid); render(); }, 60);
 }
 const _rLD = render; render = function () { if (LOADING) return; _rLD(); };
+/* onderscherm: geen gouden rand onderaan (zijkanten lopen door) */
+const _frBT = frame;
+frame = function (c, w, h) {
+  if (w === 320 && okI('fBot')) {
+    const im = IM.fBot; c.drawImage(im, 0, 0, 320, 216, 0, 0, 320, 216);
+    c.drawImage(im, 0, 200, 16, 8, 0, 216, 16, 24); c.drawImage(im, 304, 200, 16, 8, 304, 216, 16, 24);
+    return;
+  }
+  _frBT(c, w, h);
+};
+/* eenheden draaien zich naar hun tegenstander bij een aanval */
+const _atkFC = Battle.atk;
+Battle.atk = function (u, t, ranged) {
+  if (u && t && t.x !== u.x) {
+    u.fc = t.x < u.x ? 1 : 0; u.fx = u.x; u.fy = u.y;
+    t.fc = t.x < u.x ? 0 : 1; t.fx = t.x; t.fy = t.y;
+  }
+  return _atkFC.apply(this, arguments);
+};
 /* ================= v95: bediening met D-pad, A en B ================= */
 const NAV = { on: false, f: null };
 function navCtx() {
