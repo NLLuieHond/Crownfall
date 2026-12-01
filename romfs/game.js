@@ -26,7 +26,7 @@ const UNITS = {
 };
 const BUILD = {
   mine:   { name: 'Goudmijn',   cost: 600, desc: '+150 goud per dag', lv: [{ c: { gold: 600, wood: 5, ore: 5 }, d: '+150 goud per dag' }, { c: { gold: 1200, wood: 10, ore: 10, crystal: 3 }, d: '+300 goud per dag' }] },
-  forge:  { name: 'Smidse',     cost: 500, desc: '+2 aanval en verdediging', lv: [{ c: { gold: 500, ore: 5 }, d: '+2 aanval en verdediging' }, { c: { gold: 1000, ore: 10, crystal: 3 }, d: '+4 aanval/verd.' }] },
+  forge:  { name: 'Smidse',     cost: 500, desc: '+1 aanval en verdediging', lv: [{ c: { gold: 500, ore: 5 }, d: '+1 aanval en verdediging' }, { c: { gold: 1000, ore: 10, crystal: 3 }, d: '+2 aanval/verd.' }] },
   range:  { name: 'Schietbaan', cost: 400, desc: 'Ontgrendelt boogschutters', lv: [{ c: { gold: 400, wood: 5 }, d: 'Ontgrendelt boogschutters' }, { c: { gold: 700, wood: 8, crystal: 2 }, d: '+1 boogschutter/dag' }] },
   stable: { name: 'Heiligdom',  cost: 900, desc: 'Ontgrendelt elite-units', lv: [{ c: { gold: 900, ore: 5, wood: 5 }, d: 'Ontgrendelt elite-units' }, { c: { gold: 1400, ore: 10, crystal: 5 }, d: '+1 elite-unit/dag' }] }
 };
@@ -85,7 +85,12 @@ const Rules = {
     if (s.foes.some(f => f.x === nx && f.y === ny)) {
       if (!Object.values(s.army).some(n => n > 0)) { s.msg = 'Je hebt een leger nodig om te vechten.'; return; }
       const F = s.foes.find(f => f.x === nx && f.y === ny);
-      if (F.boss && s.eh.state !== 'down') { s.msg = 'De vijandelijke held verdedigt het kasteel. Versla hem eerst!'; return; }
+      if (F.boss && s.eh.state !== 'down') {
+        if (s.eh.state === 'wait') spawnEnemy(true);
+        const hf = s.foes.find(q => q.hero && (q.rv | 0) === (F.rv | 0)) || s.foes.find(q => q.hero);
+        if (hf && hf.stacks) { s.msg = s.eh.name + ' verdedigt zijn kasteel!'; s.fight = hf; return; }
+        s.msg = 'De vijandelijke held is niet te bereiken. Probeer het morgen opnieuw.'; return;
+      }
       s.fight = F; return;
     }
     const c = this.tileCost(s.map[ny][nx]);
@@ -153,8 +158,8 @@ function dmgRoll(a, d) {
   const A = STATS[a.id], D = STATS[d.id]; let base = 0;
   for (let i = 0; i < Math.min(a.n, 30); i++) base += A.lo + Math.floor(Math.random() * (A.hi - A.lo + 1));
   if (a.n > 30) base *= a.n / 30;
-  const HR = Rules.s.hero, aa = (a.ba || 0) + A.a + (a.side === 0 ? 2 * bltL('forge') + HR.atk : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.atk : 0)), dd = D.d + (d.side === 0 ? 2 * bltL('forge') + HR.def : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.def : 0)) + (d.bd || 0);
-  const k = aa > dd ? 1 + Math.min(3, .05 * (aa - dd)) : 1 - Math.min(.7, .025 * (dd - aa));
+  const HR = Rules.s.hero, aa = (a.ba || 0) + A.a + (a.side === 0 ? 1 * bltL('forge') + HR.atk : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.atk : 0)), dd = D.d + (d.side === 0 ? 1 * bltL('forge') + HR.def : (Battle.b && Battle.b.foe.hero ? Rules.s.eh.def : 0)) + (d.bd || 0);
+  const k = aa > dd ? 1 + Math.min(1.5, .03 * (aa - dd)) : 1 - Math.min(.6, .02 * (dd - aa));
   return Math.max(1, Math.round(base * k * (a.mv && shoots(a) ? .5 : 1) * (hookSide(a.side) === 'champ' ? 1.15 : 1) * (a.side === 0 ? 1 + eqSum('dmg') / 100 : 1)));
 }
 function hurt(u, dm) {
@@ -908,7 +913,7 @@ function drawView(c, vw, vh, z, hs) {
   drawCastle(c, (CASTLE.x - cx) * T, (CASTLE.y - cy) * T); rvDrawCastles(c, cx, cy, T);
   for (const k of s.chests) if (k.x >= cx && k.x < cx + vw && k.y >= cy && k.y < cy + vh) drawChest(c, (k.x - cx) * T, (k.y - cy) * T);
   for (const f of s.foes) if (f.x >= cx && f.x < cx + vw && f.y >= cy && f.y < cy + vh) {
-    const px = (f.x - cx) * T, py = (f.y - cy) * T; if (f.hero) drawEnemyHero(c, px, py, f); else if (f.boss) { const _rp = rvSet(f.rv | 0); drawSprite(c, f.id, 1, px + 8, py + 9, 8); rvSet(_rp); } else drawSprite(c, f.id, 1, px + 8, py + 9, 8);
+    const px = (f.x - cx) * T, py = (f.y - cy) * T; if (f.hero || f.cap) drawEnemyHero(c, px, py, f); else if (f.boss) { const _rp = rvSet(f.rv | 0); drawSprite(c, f.id, 1, px + 8, py + 9, 8); rvSet(_rp); } else drawSprite(c, f.id, 1, px + 8, py + 9, 8);
     c.font = '600 8px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(0,0,0,.65)'; const ly = f.hero ? 6 : 0; c.fillRect(px + 2, py + 10 + ly, 12, 6); c.fillStyle = '#fff'; c.fillText(f.n, px + 8, py + 13.5 + ly);
   }
   if (!(s.hero.down > 0)) { const hx = (s.hero.x - cx) * T, hy = (s.hero.y - cy) * T, q = hs || 1; if (q !== 1) { c.save(); c.translate(hx + 8, hy + 16); c.scale(q, q); c.translate(-(hx + 8), -(hy + 16)); drawHero(c, hx, hy); c.restore(); } else drawHero(c, hx, hy); }
@@ -1812,7 +1817,7 @@ function foeTurns() {
   if (H.down > 0 || Rules.onCastle()) return;
   let near = null;
   for (const f of s.foes) {
-    if (f.hero || f.boss || f.guard) continue;
+    if (f.hero || f.boss || f.guard || f.cap) continue;
     if (Math.abs(f.x - H.x) + Math.abs(f.y - H.y) > CHASE) continue;
     const p = findPath(f.x, f.y, H.x, H.y); if (!p) continue;
     let mp = FSPD[f.id] || 2;
@@ -2238,6 +2243,7 @@ addEventListener('keydown', e => {
   if (ui.mode !== 'map') return;
   const k = e.key.toLowerCase();
   if (IS3DS && k.indexOf('arrow') === 0) return;
+  if (k.indexOf('arrow') === 0 && navCtx()) return;
   const m = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] }[k];
   if (m) { e.preventDefault(); ui.path = null; ui.cam = null; step(m[0], m[1]); render(); }
   else if (k === 'e') { Rules.endTurn(); render(); }
@@ -3013,6 +3019,7 @@ addEventListener('keydown', e => {
   if (ui.mode !== 'map' || ui.walking || (ui.panel !== 'walk' && ui.panel !== 'castle' && ui.panel !== 'items')) return;
   if (ui.panel === 'items') { if (k === 'backspace') { ui.panel = (Rules.onCastle() || ui.remote) ? 'castle' : 'walk'; ui.sel = null; render(); } return; }
   if (!IS3DS && k.indexOf('arrow') === 0) return;
+  if (k.indexOf('arrow') === 0 && navCtx()) return;
   const here = Rules.onCastle();
   if (k === 'arrowup') { ui.remote = !here; ui.panel = 'castle'; ui.tab = 'hero'; ui.path = null; }
   else if (k === 'arrowdown') { ui.remote = !here; ui.panel = 'castle'; ui.tab = here ? 'units' : 'build'; ui.path = null; }
@@ -3093,7 +3100,7 @@ function drawFortBottom() {
     if (L) button(f.cnf === id ? 'Zeker?' : 'Sloop', 236, y + 2, 66, 20, () => fortSloop(id), true);
   });
   txt(bc, s.msg || (fortCnt(f) >= 3 ? 'Alle bouwplaatsen zijn in gebruik.' : 'Bouw tot 3 gebouwen. Slopen is gratis.'), 160, 199, 9.5, '#f2d27a', 'center', 600);
-  button('Terug', 8, 210, 304, 24, () => { ui.panel = 'walk'; f.cnf = null; }, true);
+  button('Terug', 8, 210, 148, 24, () => { ui.panel = 'walk'; f.cnf = null; }, true); button('Einde beurt', 164, 210, 148, 24, () => { f.cnf = null; Rules.endTurn(); }, true);
 }
 function drawFortTop() {
   const f = Rules.s.fort; f.b = f.b || {};
@@ -3111,7 +3118,7 @@ function drawFortTop() {
 }
 const _db59 = drawBottom; drawBottom = function () { if (ui.panel === 'fort') { if (fortAt()) { drawFortBottom(); return; } ui.panel = 'walk'; } _db59(); };
 const _dt59 = drawTop; drawTop = function () { if (ui.panel === 'fort' && fortAt()) { drawFortTop(); return; } _dt59(); };
-addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (ui.mode === 'map' && ui.panel === 'fort' && (k === 'backspace' || k === 'arrowright' && IS3DS)) { ui.panel = 'walk'; Rules.s.fort.cnf = null; render(); } });
+addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (ui.mode === 'map' && ui.panel === 'fort' && k === 'backspace') { ui.panel = 'walk'; Rules.s.fort.cnf = null; render(); } });
 try { globalThis.__v59 = { fortAt, fortBuild, fortSloop, fortCnt, bltL, FORTB }; } catch (e) {}
 
 
@@ -3861,6 +3868,77 @@ drawSite = function (c, px, py, q) {
   const im = IM[k], w = 32, h = w * im.naturalHeight / im.naturalWidth;
   c.save(); if (q.used) c.globalAlpha = .5; c.drawImage(im, px + 8 - w / 2, py + 15 - h, w, h); c.restore();
 };
+/* ================= v95: extra helden (kapiteins) voor de tegenstander + sterkere burcht-bewakers ================= */
+const CAPMAX = 4;
+function capFree(x, y) {
+  const s = Rules.s; if (x < 0 || y < 0 || x >= MW || y >= MH) return false;
+  return Rules.tileCost(s.map[y][x]) < 99 && !s.foes.some(f => f.x === x && f.y === y) && !(s.hero.x === x && s.hero.y === y) && !(x === CASTLE.x && y === CASTLE.y);
+}
+function capRecruit() {
+  const s = Rules.s, rl = s.rivals || [{ eh: s.eh, efac: s.efac, cx: ENEMY.x, cy: ENEMY.y, dead: false }], D = DF(s);
+  if (s.foes.filter(f => f.cap).length >= CAPMAX) return;
+  rl.forEach((R, i) => {
+    if (R.dead || R.eh.state !== 'active') return;
+    const mine = s.foes.filter(f => f.cap && (f.rv | 0) === i), want = (s.day >= D.spawn + 8 ? 1 : 0) + (s.day >= D.spawn + 22 ? 1 : 0) + (s.day >= D.spawn + 40 ? 1 : 0);
+    if (mine.length >= want || s.day - (R.capDay | 0) < 6 || s.foes.filter(f => f.cap).length >= CAPMAX) return;
+    let pos = null; for (const [dx, dy] of [[-1, 0], [0, 1], [1, 0], [0, -1], [-2, 0], [-1, 1], [-1, -1], [2, 0], [0, 2], [0, -2]]) if (capFree(R.cx + dx, R.cy + dy)) { pos = [R.cx + dx, R.cy + dy]; break; }
+    if (!pos) return;
+    const pool = (FACS[R.efac] || DARK).filter(id => id !== R.eh.id && !mine.some(f => f.hid === id)), hid = pool.length ? pool[Math.floor(Math.random() * pool.length)] : R.eh.id;
+    const prev = rvSet(i); let st; try { st = buildArmy(s.day, .55); } finally { rvSet(prev); }
+    if (!st.length) return;
+    s.foes.push({ x: pos[0], y: pos[1], id: st[0].id, n: st.reduce((a, x) => a + x.n, 0), stacks: st, cap: true, rv: i, hid, dir: 'l' });
+    R.capDay = s.day; s.msg = (s.msg ? s.msg + ' ' : '') + R.eh.name + ' heeft een nieuwe held gehuurd: ' + HEROES[hid].name + '!';
+  });
+}
+function capTurns() {
+  const s = Rules.s, H = s.hero; if (!s.foes) return;
+  capRecruit();
+  for (const f of s.foes.filter(x => x.cap)) {
+    const here = !(H.down > 0 || Rules.onCastle());
+    let tgt = null, bl = 1e9, tp = null;
+    if (here) { const p = findPath(f.x, f.y, H.x, H.y); if (p && p.tiles.length <= 14) { tgt = { kind: 'hero', x: H.x, y: H.y }; tp = p; bl = p.tiles.length; } }
+    if (!tgt) for (const m of s.mines || []) { if (!m.own) continue; const p = findPath(f.x, f.y, m.x, m.y); if (p && p.tiles.length < bl) { bl = p.tiles.length; tgt = { kind: 'mine', x: m.x, y: m.y, m }; tp = p; } }
+    if (!tgt || !tp) continue;
+    let mp = 4;
+    for (const t of tp.tiles) {
+      if (t[0] === tgt.x && t[1] === tgt.y) {
+        if (tgt.kind === 'hero') { if (!s.pendingBattle) { s.pendingBattle = f; s.msg = (s.msg ? s.msg + ' ' : '') + HEROES[f.hid].name + ' valt je aan!'; } }
+        else capTakeMine(f, tgt.m);
+        break;
+      }
+      const c = Rules.tileCost(s.map[t[1]][t[0]]); if (c > mp || (t[0] === CASTLE.x && t[1] === CASTLE.y)) break; mp -= c;
+      f.dir = t[0] > f.x ? 'r' : t[0] < f.x ? 'l' : t[1] < f.y ? 'u' : 'd'; f.x = t[0]; f.y = t[1];
+    }
+  }
+}
+function capTakeMine(f, m) {
+  const s = Rules.s, nm = MINE[m.t].n, name = HEROES[f.hid].name, r = autoBattle(garrisonFor(s.day, 1 - GAR.jit + 2 * GAR.jit * Math.random()), f.stacks);
+  if (r.attWon) {
+    f.stacks = r.att; f.n = r.att.reduce((a, x) => a + x.n, 0); m.own = 0; m.foe = 1;
+    const g = { x: m.x, y: m.y, id: 'spear', n: 0, guard: true, stacks: garrisonFor(s.day).map(x => ({ id: x.id, n: Math.max(1, Math.round(x.n * GAR.held)) })) }; g.n = g.stacks.reduce((a, x) => a + x.n, 0); s.foes.push(g);
+    s.msg = (s.msg ? s.msg + ' ' : '') + name + ' heeft je ' + nm + ' veroverd!'; return;
+  }
+  if (!r.att.length) { s.foes = s.foes.filter(x => x !== f); s.msg = (s.msg ? s.msg + ' ' : '') + 'Je garnizoen bij de ' + nm + ' versloeg ' + name + '!'; return; }
+  f.stacks = r.att; f.n = r.att.reduce((a, x) => a + x.n, 0); s.msg = (s.msg ? s.msg + ' ' : '') + 'Je garnizoen hield ' + name + ' tegen!';
+}
+const _htCP = heroTurns; heroTurns = function () { _htCP(); capTurns(); };
+const _deCP = drawEnemyHero;
+drawEnemyHero = function (c, px, py, f) {
+  if (!(f && f.cap && f.hid)) return _deCP(c, px, py, f);
+  const s = Rules.s, R = s.rivals && s.rivals[f.rv | 0], eh = R ? R.eh : s.eh, id0 = eh.id; eh.id = f.hid;
+  try { _deCP(c, px, py, f); } finally { eh.id = id0; }
+};
+/* naam bij een gevecht tegen een kapitein */
+/* sterkere bewakers bij de Wachtburcht: ze groeien mee met de kracht van de speler */
+const _bsCP = Battle.start;
+Battle.start = function (f) {
+  if (f && f.fort) {
+    if (!f.stacks) f.stacks = [{ id: f.id, n: f.n }];
+    const s = Rules.s, H = s.hero, mine = Object.keys(s.army).filter(id => s.army[id] > 0).map(id => ({ id, n: s.army[id] })), want = armyPower(mine) * (1 + .05 * ((H.atk | 0) + (H.def | 0))) * .9, cur = armyPower(f.stacks);
+    if (cur > 0 && want > cur) { const k = Math.min(4, want / cur); f.stacks.forEach(x => { x.n = Math.max(1, Math.round(x.n * k)); }); f.n = f.stacks.reduce((a, x) => a + x.n, 0); }
+  }
+  return _bsCP.call(this, f);
+};
 /* ================= v92: vaardigheden bij een level-up (tweede keuze) ================= */
 const SKL = {
   logi: { n: 'Logistiek', d: ['+2 stappen per dag voor je held.', '+4 stappen per dag in totaal.', '+6 stappen per dag in totaal.'] },
@@ -4011,6 +4089,59 @@ function beginGame(pid) {
   setTimeout(() => { LOADING = 0; startGame(pid); render(); }, 60);
 }
 const _rLD = render; render = function () { if (LOADING) return; _rLD(); };
+/* ================= v95: bediening met D-pad, A en B ================= */
+const NAV = { on: false, f: null };
+function navCtx() {
+  const m = ui.mode;
+  if (m === 'map') return !!ui.panel && ui.panel !== 'walk' && !ui.walking;
+  if (m === 'battle') return !!(buttons && buttons.length);
+  return true;
+}
+const _btNV = button;
+button = function (label, x, y, w, h, on, enabled) {
+  _btNV.apply(this, arguments); const q = buttons[buttons.length - 1]; if (q && q.on === on) { q.lab = label; q.en = enabled !== false; }
+};
+const navCands = () => buttons.filter(q => q.en !== false && q.w > 0 && q.h > 0);
+function navCur() {
+  const c = navCands(), f = NAV.f; if (!f || !c.length) return null;
+  let r = c.find(q => q.x === f.x && q.y === f.y && q.w === f.w && q.h === f.h); if (r) return r;
+  let best = null, bd = 1e9; for (const q of c) { const d = Math.abs(q.x + q.w / 2 - f.x - f.w / 2) + Math.abs(q.y + q.h / 2 - f.y - f.h / 2); if (d < bd) { bd = d; best = q; } }
+  if (best) NAV.f = { x: best.x, y: best.y, w: best.w, h: best.h }; return best;
+}
+function navMove(d) {
+  const c = navCands(); if (!c.length) return;
+  const cur = navCur();
+  if (!cur) { const q = c.slice().sort((a, b) => a.y - b.y || a.x - b.x)[0]; NAV.f = { x: q.x, y: q.y, w: q.w, h: q.h }; return; }
+  const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2; let best = null, bs = 1e9;
+  for (const q of c) {
+    if (q === cur) continue; const dx = q.x + q.w / 2 - cx, dy = q.y + q.h / 2 - cy, along = d[0] ? dx * d[0] : dy * d[1], perp = d[0] ? Math.abs(dy) : Math.abs(dx);
+    if (along <= 1) continue; const sc = along + 2.5 * perp; if (sc < bs) { bs = sc; best = q; }
+  }
+  if (best) NAV.f = { x: best.x, y: best.y, w: best.w, h: best.h };
+}
+const _rNV = render;
+render = function () {
+  _rNV();
+  if (NAV.on && navCtx()) { const q = navCur(); if (q) { bc.save(); bc.strokeStyle = '#8fe8ff'; bc.lineWidth = 2; bc.strokeRect(q.x - 1, q.y - 1, q.w + 2, q.h + 2); bc.restore(); } }
+};
+addEventListener('keydown', e => {
+  const k = (e.key || '').toLowerCase();
+  if (!navCtx()) return;
+  const D = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] }[k];
+  if (D) { NAV.on = true; navMove(D); if (e.preventDefault) e.preventDefault(); render(); return; }
+  if (k === 'enter') {
+    if (!NAV.on) { NAV.on = true; navMove(null || [0, 0]); render(); return; }
+    const q = navCur(); if (q) { q.on(); render(); } return;
+  }
+  if (k === 'backspace') {
+    const m = ui.mode, p = ui.panel;
+    if (m === 'options' || m === 'sound' || m === 'book') return;                     /* bestaande B-afhandeling */
+    if (m === 'map' && (p === 'castle' || p === 'items' || p === 'hire' || p === 'xfer' || p === 'fort')) return;
+    if (m === 'battle') { const b = Battle.b; if (b && b.sel) b.sel = null; else if (b && b.menu) b.menu = false; render(); return; }
+    const q = buttons.find(z => z.en !== false && /^(Terug|Sluiten|Sluit|Annuleer)/.test(z.lab || '')); if (q) { q.on(); render(); }
+  }
+});
+cvBot.addEventListener('pointerdown', () => { if (NAV.on) { NAV.on = false; } });
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
