@@ -1093,7 +1093,7 @@ function terr() {
   return TERR = buildTerrain();
 }
 /* ===== Held met eigen kracht en magie ===== */
-const maxSp = H => 10 * H.know, baseSp = u => STATS[u.id].sp - (u.id === 'knight' && facSide(u.side == null ? 1 : u.side) === 'dark' ? 1 : 0), spd = u => u.sp || baseSp(u);
+const maxSp = H => 10 * H.know, baseSp = u => STATS[u.id].sp - (u.id === 'knight' && facSide(u.side == null ? 1 : u.side) === 'dark' ? 1 : 0) + (u.id === 'spear' || u.id === 'heavy' ? 1 : 0) - (u.id === 'knight' && (facSide(u.side == null ? 1 : u.side) === 'good' || facSide(u.side == null ? 1 : u.side) === 'elf') ? 2 : 0), spd = u => u.sp || baseSp(u);
 const STATNAME = { atk: 'Aanval', def: 'Verdediging', pow: 'Spreukkracht', know: 'Kennis' };
 const SPELLS = { bolt: { n: 'Bliksem', c: 5, foe: true }, haste: { n: 'Haast', c: 4, foe: false }, shield: { n: 'Schild', c: 4, foe: false } };
 Rules.gainXp = function (n) {
@@ -2376,7 +2376,7 @@ function visitSite(s) {
 }
 const _mv41 = Rules.move;
 Rules.move = function (dx, dy) {
-  const s = this.s, h = s.hero; if ((h.pend | 0) > 0) { s.msg = 'Kies eerst een vaardigheid.'; return; }
+  const s = this.s, h = s.hero; if (((h.pend | 0) > 0 || (h.skp | 0) > 0)) { s.msg = 'Kies eerst een vaardigheid.'; return; }
   const x0 = h.x, y0 = h.y, g0 = s.gold, c0 = s.chests.length;
   _mv41.call(this, dx, dy);
   if (h.x !== x0 || h.y !== y0) {
@@ -2535,7 +2535,7 @@ drawBottom = function () { if (ui.panel === 'levelup') drawLevelBottom(); else _
 const _mt41 = mapTap;
 mapTap = function (tx, ty) { if (ui.panel === 'levelup') return; _mt41(tx, ty); };
 const _r41 = render;
-render = function () { const h = Rules.s && Rules.s.hero; if (h && ui.mode === 'map' && (h.pend | 0) > 0 && ui.panel !== 'levelup') ui.panel = 'levelup'; _r41(); };
+render = function () { const h = Rules.s && Rules.s.hero; if (h && ui.mode === 'map' && ((h.pend | 0) > 0 || (h.skp | 0) > 0) && ui.panel !== 'levelup') ui.panel = 'levelup'; _r41(); };
 /* ----- start / laden ----- */
 const _in41 = Rules.init;
 Rules.init = function (hid) {
@@ -3485,7 +3485,7 @@ drawPickBottom = function () {
     buttons.push({ x, y, w, h: hh, on: () => { ui.diff = i; } });
   });
   button('Terug', 8, 200, 62, 28, () => { ui.pstep = 'hero'; }, true);
-  button('Begin met ' + HEROES[ui.pid].name, 78, 200, 234, 28, () => startGame(ui.pid), true);
+  button('Begin met ' + HEROES[ui.pid].name, 78, 200, 234, 28, () => beginGame(ui.pid), true);
 };
 try { globalThis.__v71 = { DIFFS, DF }; } catch (e3) {}
 /* ================= v73: eindgevecht: kasteel wordt verdedigd door de eigen units van de vijand ================= */
@@ -3845,12 +3845,12 @@ try { globalThis.__v82 = { ENEMY, rvSet, rvSetup, rvLink, rvClash, rvAlive, RVPO
 
 /* ================= v84: Lichtgeest en Natuurweefster schieten magie ================= */
 const MAGICF = ['good', 'elf'], MAGSHOTS = 10, LGSHOTS = 6, LGDMG = 0.75;
-function shotsOf(id, side) { return STATS[id].sh || (id === 'knight' ? (facSide(side) === 'good' ? LGSHOTS : facSide(side) === 'elf' ? MAGSHOTS : 0) : 0); }
+function shotsOf(id, side) { return STATS[id].sh || (id === 'knight' ? (facSide(side) === 'good' || facSide(side) === 'elf' ? LGSHOTS : 0) : 0); }
 function shoots(u) { return !!(STATS[u.id].sh || u.mg); }
 const _bsMG = Battle.start;
 Battle.start = function (f) { const r = _bsMG.call(this, f), b = this.b; if (b && b.st) for (const u of b.st) if (!STATS[u.id].sh && u.sh > 0) u.mg = true; return r; };
 const _drMG = dmgRoll;
-dmgRoll = function (a, d) { const r = _drMG(a, d); return (a.id === 'knight' && facSide(a.side) === 'good') ? Math.max(1, Math.round(r * LGDMG)) : r; };
+dmgRoll = function (a, d) { const r = _drMG(a, d); return (a.id === 'knight' && (facSide(a.side) === 'good' || facSide(a.side) === 'elf')) ? Math.max(1, Math.round(r * LGDMG)) : r; };
 
 /* ================= v88: nieuwe afbeeldingen voor kaartobjecten ================= */
 const _dsS = drawSite;
@@ -3859,6 +3859,73 @@ drawSite = function (c, px, py, q) {
   if (!okI(k)) return _dsS(c, px, py, q);
   const im = IM[k], w = 32, h = w * im.naturalHeight / im.naturalWidth;
   c.save(); if (q.used) c.globalAlpha = .5; c.drawImage(im, px + 8 - w / 2, py + 15 - h, w, h); c.restore();
+};
+/* ================= v92: vaardigheden bij een level-up (tweede keuze) ================= */
+const SKL = {
+  logi: { n: 'Logistiek', d: ['+2 stappen per dag voor je held.', '+4 stappen per dag in totaal.', '+6 stappen per dag in totaal.'] },
+  offe: { n: 'Aanvallen', d: ['Je eenheden doen 10% meer schade.', '20% meer schade.', '30% meer schade.'] },
+  wapen: { n: 'Wapenmeester', d: ['Je eenheden krijgen 8% minder schade.', '16% minder schade.', '24% minder schade.'] },
+  spel: { n: 'Spreukkunde', d: ['Spreuken tellen als +1 Magie.', 'Spreuken tellen als +2 Magie.', 'Spreuken tellen als +3 Magie.'] },
+  schat: { n: 'Schatzoeker', d: ['+100 goud per dag.', '+200 goud per dag.', '+300 goud per dag.'] }
+};
+const SKK = Object.keys(SKL), SKMAX = 3;
+const skLv = (H, k) => (H && H.sk && H.sk[k]) | 0;
+const _gx = Rules.gainXp;
+Rules.gainXp = function (n) { const H = this.s.hero, l0 = H.lvl, m = _gx.call(this, n); if (H.lvl > l0) H.skp = (H.skp | 0) + (H.lvl - l0); return m; };
+function skillOffer(H) {
+  if (!H.skoff || !H.skoff.length || H.skoff.some(k => skLv(H, k) >= SKMAX)) {
+    const pool = SKK.filter(k => skLv(H, k) < SKMAX), o = [];
+    while (o.length < 3 && pool.length) o.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    H.skoff = o;
+  }
+  return H.skoff;
+}
+function pickSk(k) {
+  const s = Rules.s, H = s.hero; if ((H.skp | 0) <= 0 || (H.pend | 0) > 0 || skLv(H, k) >= SKMAX) return;
+  H.sk = H.sk || {}; H.sk[k] = skLv(H, k) + 1; H.skp--; H.skoff = null;
+  if (k === 'logi') { H.max += 2; H.mp += 2; }
+  s.msg = SKL[k].n + ' is gestegen naar ' + H.sk[k] + '.' + (H.skp > 0 ? ' Nog een keuze!' : ''); try { sfx('win'); } catch (e) {}
+  if (H.skp <= 0 && (H.pend | 0) <= 0) ui.panel = Rules.onCastle() ? 'castle' : 'walk';
+}
+const _dlt = drawLevelTop, _dlb = drawLevelBottom;
+const inSkill = () => { const H = Rules.s.hero; return (H.pend | 0) <= 0 && (H.skp | 0) > 0; };
+drawLevelTop = function () {
+  if (!inSkill()) return _dlt();
+  const s = Rules.s, H = s.hero; drawView(tc, 25, 15, 1); tc.fillStyle = 'rgba(8,4,2,.8)'; tc.fillRect(0, 0, 400, 240);
+  portrait(tc, H.id, 24, 52, 92, 112, false);
+  txt(tc, 'Nieuwe vaardigheid!', 140, 66, 20, '#f2d27a', 'left', 700);
+  txt(tc, H.name + ' leert iets nieuws.', 140, 92, 13, '#fbe9b0', 'left', 600);
+  const have = SKK.filter(k => skLv(H, k) > 0);
+  txt(tc, have.length ? 'Je vaardigheden:' : 'Nog geen vaardigheden.', 140, 114, 11, '#c9b890', 'left', 600);
+  have.forEach((k, i) => txt(tc, SKL[k].n + ' ' + skLv(H, k), 140, 134 + i * 14, 11, '#e8eaf2', 'left', 600));
+  frame(tc, 400, 240);
+};
+drawLevelBottom = function () {
+  if (!inSkill()) return _dlb();
+  const H = Rules.s.hero; buttons = []; mapBox = null; panelBg();
+  txt(bc, 'Kies een vaardigheid' + (H.skp > 1 ? ' (' + H.skp + ' keuzes)' : ''), 160, 24, 14, '#f2d27a', 'center', 700);
+  skillOffer(H).forEach((k, i) => {
+    const y = 44 + i * 46, l = skLv(H, k); button(SKL[k].n + '  ' + l + ' → ' + (l + 1), 20, y, 280, 30, () => pickSk(k), true);
+    txt(bc, SKL[k].d[l], 160, y + 40, 10, '#c9b890', 'center', 600);
+  });
+};
+/* effecten */
+const _drSK = dmgRoll;
+dmgRoll = function (a, d) {
+  let r = _drSK(a, d); const H = Rules.s && Rules.s.hero; if (!H || !H.sk) return r;
+  if (a.side === 0) r *= 1 + .1 * skLv(H, 'offe'); if (d.side === 0) r *= 1 - .08 * skLv(H, 'wapen');
+  return Math.max(1, Math.round(r));
+};
+const _bcSK = Battle.cast, _bcaSK = Battle.castAll;
+const withPow = (self, f, a) => { const H = Rules.s.hero, l = skLv(H, 'spel'); H.pow += l; try { return f.apply(self, a); } finally { H.pow -= l; } };
+Battle.cast = function () { return withPow(this, _bcSK, arguments); };
+Battle.castAll = function () { return withPow(this, _bcaSK, arguments); };
+const _etSK = Rules.endTurn;
+Rules.endTurn = function () { const s = this.s, d0 = s.day, r = _etSK.apply(this, arguments); if (s.day > d0) s.gold += 100 * skLv(s.hero, 'schat'); return r; };
+const _dht = drawHeroTab;
+drawHeroTab = function () {
+  _dht(); const H = Rules.s.hero, have = SKK.filter(k => skLv(H, k) > 0);
+  rowBg(12, 171, 296, 14); txt(bc, have.length ? have.map(k => (have.length > 3 ? SKL[k].n.slice(0, 5) : SKL[k].n) + ' ' + skLv(H, k)).join(' · ') : 'Vaardigheden: kies er een bij je volgende level-up', 18, 181, have.length > 3 ? 8 : 9, have.length ? '#9fe08f' : '#c9b890', 'left', 600);
 };
 /* ===== m_perf: prestaties ===== */
 const tileFill = (q, img, sz, w, h, oy) => { for (let y = -(oy % sz); y < h; y += sz) for (let x = 0; x < w; x += sz) q.drawImage(img, x, y); };
@@ -3902,13 +3969,19 @@ buildTerrain = function () {
   return c;
 };
 /* vignet en paneelachtergrond: eenmalig getekend, daarna 1 kopie */
-const _vg = vignette, VGC = {};
-vignette = function (c, w, h) { const k = w + 'x' + h; let v = VGC[k]; if (!v) { v = mkCv(w, h); _vg(v.getContext('2d'), w, h); VGC[k] = v; } c.drawImage(v, 0, 0); };
 const _pbg = panelBg; let PBC = null;
 panelBg = function () {
   if (PBC) { bc.drawImage(PBC, 0, 0); return; }
   _pbg(); if (okI('fBot') && okI('leather')) { PBC = mkCv(320, 240); PBC.getContext('2d').drawImage(cvBot, 0, 0); }
 };
+/* laadscherm bij 'Begin met ...' */
+let LOADING = 0;
+function beginGame(pid) {
+  if (LOADING) return; LOADING = 1; buttons = [];
+  drawTitleTop(); bc.fillStyle = '#0c0705'; bc.fillRect(0, 0, 320, 240); txt(bc, 'Laden...', 160, 120, 16, '#fbe9b0', 'center', 700);
+  setTimeout(() => { LOADING = 0; startGame(pid); render(); }, 60);
+}
+const _rLD = render; render = function () { if (LOADING) return; _rLD(); };
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
