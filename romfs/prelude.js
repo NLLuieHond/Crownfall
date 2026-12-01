@@ -96,7 +96,7 @@
     }
     if (down & 1) fire(g, 'keydown', kev('Enter'));        /* A = kiezen */
     if (down & 2) fire(g, 'keydown', kev('Backspace'));    /* B = terug */
-    if (down & 8) fire(g, 'keydown', kev('e'));            /* START = einde beurt */
+    if (down & 8) fire(g, 'keydown', kev('Escape'));       /* START = opties */
     if (down & 4) { g.__shutdown(); __quit(); }              /* SELECT = afsluiten */
     runTimers();
   };

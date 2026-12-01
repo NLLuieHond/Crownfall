@@ -4141,7 +4141,7 @@ addEventListener('keydown', e => {
     const q = buttons.find(z => z.en !== false && /^(Terug|Sluiten|Sluit|Annuleer)/.test(z.lab || '')); if (q) { q.on(); render(); }
   }
 });
-cvBot.addEventListener('pointerdown', () => { if (NAV.on) { NAV.on = false; } });
+cvBot.addEventListener('pointerdown', () => { if (NAV.on) { NAV.on = false; NAV.f = null; render(); } });
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
