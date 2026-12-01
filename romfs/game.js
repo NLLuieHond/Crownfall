@@ -512,7 +512,7 @@ function drawSprite(c, id, side, cx, cy, R) {
   (F[id] || F.goblin)(); c.restore();
 }
 function drawUnit(c, s, cx, cy, R) {
-  drawSprite(c, s.id, (s.fc != null && s.fx === s.x && s.fy === s.y) ? s.fc : s.side, cx, cy - R * .05, R);
+  FLIPSIDE = (s.fc != null && s.fx === s.x && s.fy === s.y) ? s.fc : null; drawSprite(c, s.id, s.side, cx, cy - R * .05, R); FLIPSIDE = null;
   const t = '' + s.n, w = t.length * R * .38 + R * .5, h = R * .55, bx = cx + R * .75 - w, by = cy + R * .4;
   c.fillStyle = 'rgba(10,12,20,.85)'; c.fillRect(bx, by, w, h);
   c.strokeStyle = s.side ? '#d33' : '#39f'; c.lineWidth = 1; c.strokeRect(bx + .5, by + .5, w - 1, h - 1);
@@ -632,7 +632,7 @@ function drawTile(c, t, x, y, px, py) {
   }
 }
 function drawUnit(c, s, cx, cy, R) {
-  drawSprite(c, s.id, (s.fc != null && s.fx === s.x && s.fy === s.y) ? s.fc : s.side, cx, cy - R * .05, R);
+  FLIPSIDE = (s.fc != null && s.fx === s.x && s.fy === s.y) ? s.fc : null; drawSprite(c, s.id, s.side, cx, cy - R * .05, R); FLIPSIDE = null;
   const t = '' + s.n, w = t.length * R * .38 + R * .5, h = R * .55, bx = cx + R * .75 - w, by = cy + R * .4;
   c.fillStyle = s.side ? '#9a1c1c' : '#5b2a8f'; c.fillRect(bx, by, w, h);
   c.strokeStyle = '#d8c8f0'; c.lineWidth = 1; c.strokeRect(bx + .5, by + .5, w - 1, h - 1);
@@ -856,6 +856,7 @@ drawChest = function (c, px, py) {
 };
 const FACE_LEFT = { goblin: 1 };
 const HIRES = { spear: 1.75, bow: 1.75, knight: 1.75 }; /* nieuwe sprites hebben dubbele resolutie */
+let FLIPSIDE = null;
 const SPC = {};
 function spriteBlit(c, id, im, flip, cx, cy, w, h) { /* vooraf geschaalde sprite: daarna is tekenen een snelle 1:1 kopie */
   const rw = Math.max(1, Math.round(w)), rh = Math.max(1, Math.round(h)), key = id + '|' + rw + 'x' + rh + (flip ? 'f' : '');
@@ -869,7 +870,7 @@ function spriteBlit(c, id, im, flip, cx, cy, w, h) { /* vooraf geschaalde sprite
 }
 drawSprite = function (c, id, side, cx, cy, R) {
   if (!okI(id)) return _sprite0(c, id, side, cx, cy, R);
-  const im = IM[id], k0 = R * 2.3 / 62 / (HIRES[id] || 1), lim = c === bc ? 13 : 4, k = Math.min(k0, k0 * Math.max(.45, (cy + R * .8 - lim) / (im.naturalHeight * k0))), w = im.naturalWidth * k, h = im.naturalHeight * k, flip = !!side !== !!FACE_LEFT[id];
+  const im = IM[id], k0 = R * 2.3 / 62 / (HIRES[id] || 1), lim = c === bc ? 13 : 4, k = Math.min(k0, k0 * Math.max(.45, (cy + R * .8 - lim) / (im.naturalHeight * k0))), w = im.naturalWidth * k, h = im.naturalHeight * k, flip = !!(FLIPSIDE != null ? FLIPSIDE : side) !== !!FACE_LEFT[id];
   ell(c, cx, cy + R * .76, w * .4, R * .14, 'rgba(0,0,0,.35)');
   spriteBlit(c, id, im, flip, cx, cy + R * .8, w, h);
 };
