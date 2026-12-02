@@ -4193,9 +4193,8 @@ Battle.actHex = function (x, y) {
     const R = this.reach(u), k = x + ',' + y;
     if (R.has(k) && R.get(k) > 0) {
       const pos = { x, y, side: 0 }, adjAny = b.st.some(e => e.side !== 0 && e.n > 0 && hdist(pos, e) === 1), far = b.st.filter(e => e.side === 1 && e.n > 0 && hdist(pos, e) === 2);
-      if (!adjAny && far.length) {
-        const tg = far.reduce((m, e) => (estDmg(u, e) / hpTot(e)) * outPut(e) > (estDmg(u, m) / hpTot(m)) * outPut(m) ? e : m);
-        u.x = x; u.y = y; u.moved = true; u.mv = false; this.atk(u, tg, false); this.fin(); return;
+      if (!adjAny && far.length) {   /* nu zelf kiezen: aanvallen op 2 vakjes (tik op de vijand met gouden ring) of overslaan */
+        u.x = x; u.y = y; u.moved = true; u.mv = true; try { fxCheckMove(u); } catch (e) {} b.log = 'Verplaatst. Val nu aan (ook op 2 vakjes) of tik op Overslaan.'; return;
       }
     }
   }
