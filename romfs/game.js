@@ -4019,19 +4019,19 @@ const _hSP = hurt;
 hurt = function (u, dm) {
   const b = Battle.b;
   if (b && b.inSp && u.side === 1 && dm > 0 && b.spBud != null) {
-    const left = Math.max(0, b.spBud - (b.spUsed | 0)), d = Math.min(dm, left); b.spUsed = (b.spUsed | 0) + d; if (d < dm) b.spCap = 1; dm = d; if (dm <= 0) return 0;
+    const left = Math.max(0, b.spBud - (b.spUsed | 0)), d = Math.min(dm, left); b.spUsed = (b.spUsed | 0) + d; if (d < dm) { b.spCap = 1; dm = d + Math.max(1, Math.floor((dm - d) * .5)); } if (dm <= 0) return 0;
   }
   return _hSP(u, dm);
 };
 const _bc2 = Battle.cast, _bca2 = Battle.castAll;
 const inSpell = (self, f, a) => {
   const b = self.b; b.inSp = 1; b.spCap = 0;
-  try { return f.apply(self, a); } finally { b.inSp = 0; if (b.spBud != null && b.log && b.spCap) b.log += ' Spreukschade is op voor dit gevecht.'; }
+  try { return f.apply(self, a); } finally { b.inSp = 0; if (b.spBud != null && b.log && b.spCap) b.log += ' Spreukschade is op: nu nog 50%.'; }
 };
 Battle.cast = function () { return inSpell(this, _bc2, arguments); };
 Battle.castAll = function () { return inSpell(this, _bca2, arguments); };
 const _siSP = spellInfo;
-spellInfo = (H, b) => _siSP(H, b) + (b.spBud != null ? ' Spreukschade over: ' + Math.max(0, b.spBud - (b.spUsed | 0)) + '.' : '');
+spellInfo = (H, b) => _siSP(H, b) + (b.spBud != null ? (b.spBud - (b.spUsed | 0) > 0 ? ' Volle spreukschade over: ' + (b.spBud - (b.spUsed | 0)) + ' (daarna 50%).' : ' Spreukschade nu 50%.') : '');
 /* ===== melding bij opslaan ===== */
 const _osv = optSave;
 optSave = function () { if (!Rules.s) return; OPT.msg = 'Bezig met opslaan...'; setTimeout(() => { _osv(); render(); }, 60); };
@@ -4402,6 +4402,10 @@ Battle.atk = function (u, t, ranged) {
   }
   return _atkFC.apply(this, arguments);
 };
+/* ================= v111: jouw units doen 25% meer schade aan vijanden ================= */
+const PBOOST = 1.25;
+const _drBAL = dmgRoll;
+dmgRoll = function (a, d) { const r = _drBAL(a, d); return (a && d && a.side === 0 && d.side === 1) ? Math.max(1, Math.round(r * PBOOST)) : r; };
 /* ================= v106: Codex (in het optiesmenu): units, helden, wilde vijanden en burchtbazen ================= */
 const CDX = { tab: 0, fac: 0, page: 0, sel: 0, back: null };
 const CDX_TABS = ['Units', 'Helden', 'Wild', 'Bazen'];
