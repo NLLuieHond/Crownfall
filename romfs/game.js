@@ -3661,12 +3661,12 @@ const _dwb63 = drawWalkBottom; drawWalkBottom = function () {
   _dwb63(); const s = Rules.s; if (!s.heroes || s.heroes.length < 2) return;
   button('Wissel', 252, 17, 64, 18, cycleHero, true);
 };
-/* wisselen door op een andere held te tikken, of met R / Tab */
+/* wisselen alleen met de Wissel-knop of R / Tab */
 const _mt63 = mapTap;
 mapTap = function (tx, ty) {
   const s = Rules.s;
   if (ui.panel === 'xfer' || ui.panel === 'hire') return;
-  if (s.heroes && s.heroes.length > 1 && ui.mode === 'map' && !ui.walking && ui.panel === 'walk') { const i = s.heroes.findIndex((H, j) => j !== s.active && H.x === tx && H.y === ty && !sameTile(H, s.hero)); if (i >= 0) { setActive(i); render(); return; } }
+  /* v110: tikken op een andere held wisselt NIET meer van held; alleen de Wissel-knop (of R/Tab) doet dat */
   _mt63(tx, ty);
 };
 addEventListener('keydown', e => {
