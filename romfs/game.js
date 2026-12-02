@@ -4177,6 +4177,31 @@ drawView = function (c, vw, vh, z, hs) {
   const px = (f.x - cm.x) * T, py = (f.y - cm.y) * T; c.save(); c.scale(z, z); drawSprite(c, f.id, 1, px + 8, py + 9, 8); c.restore();
 };
 try { globalThis.__mon = { MONS, monStat, buyPet, ensureG, powerNoMon, isGuard, drawPetBottom, drawPetTop }; } catch (e) {}
+/* ===== v101: speer (Zonnewachter e.d.) valt ook aan met één vakje ertussen ===== */
+const spearReach = (u, t) => u && t && u.id === 'spear' && u.n > 0 && t.n > 0 && u.side !== t.side && hdist(u, t) === 2;
+const _atkRC = Battle.atk;
+Battle.atk = function (u, t, ranged) {
+  if (!ranged && spearReach(u, t)) { const r = t.ret; t.ret = false; try { _atkRC.call(this, u, t, ranged); } finally { t.ret = r; } this.b.log = 'Met de speer van een afstandje! ' + this.b.log; return; }
+  return _atkRC.call(this, u, t, ranged);
+};
+const _ahRC = Battle.actHex;
+Battle.actHex = function (x, y) {
+  const b = this.b, u = b && b.cur, t = u && this.at(x, y);
+  if (t && u.side === 0 && spearReach(u, t) && !(u.sh > 0)) { u.mv = false; this.atk(u, t, false); this.fin(); return; }
+  return _ahRC.call(this, x, y);
+};
+const _aiRC = Battle.ai;
+Battle.ai = function () {
+  const b = this.b, u = b.cur;
+  if (u && u.id === 'spear' && u.side === 1) {
+    const ts = b.st.filter(x => x.side === 0 && x.n > 0);
+    if (!ts.some(t => hdist(u, t) === 1)) {
+      const far = ts.filter(t => hdist(u, t) === 2);
+      if (far.length) { const t = far.reduce((m, x) => (estDmg(u, x) / hpTot(x)) * outPut(x) > (estDmg(u, m) / hpTot(m)) * outPut(m) ? x : m); u.mv = false; this.atk(u, t, false); this.fin(); return; }
+    }
+  }
+  return _aiRC.call(this);
+};
 /* ===== m_perf: prestaties ===== */
 const tileFill = (q, img, sz, w, h, oy) => { for (let y = -(oy % sz); y < h; y += sz) for (let x = 0; x < w; x += sz) q.drawImage(img, x, y); };
 buildTerrain = function () {
