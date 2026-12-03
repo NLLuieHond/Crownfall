@@ -4485,15 +4485,33 @@ terrDraw = function (c, cx, cy, vw, vh) {
   c.drawImage(TWIN.c, sx - TWIN.ox, sy - TWIN.oy, sw, sh, 0, 0, vw * T, vh * T);
 };
 
-/* v117: plaatjes-tekst (base64) vrijgeven zodra het plaatje uitgepakt is: scheelt ~3 MB geheugen */
+/* v118: plaatjes worden pas uitgepakt als ze nodig zijn en weer weggegooid als ze een tijdje niet gebruikt zijn.
+   Zonder dit groeit het geheugen tijdens het spelen (alle plaatjes samen zijn ruim 8 MB uitgepakt) en crasht de 2DS. */
+const IMLRU = { res: {}, bytes: 0, tick: 0, MAX: 2.4e6, LOW: 1.5e6 };
 if (LOWMEM) (function () {
   for (const A of [ASSETS2, ASSETS3, ASSETS4, ASSETS5]) for (const k of Object.keys(A)) delete A[k];   /* ASSETS houdt dezelfde tekst al vast */
   for (const k of Object.keys(SGI)) { const i = SGI[k]; if (i && i.complete) { i._src = ''; delete ASSETS7[k]; } }
+  const L = IMLRU;
   for (const A of [ASSETS, ASSETS6]) for (const k of Object.keys(A)) {
     const d = Object.getOwnPropertyDescriptor(IM, k);
-    if (d && d.get && d.configurable) { const g = d.get; Object.defineProperty(IM, k, { configurable: true, enumerable: true, set: d.set, get() { const i = g.call(this); try { if (i && i.complete) { i._src = ''; A[k] = ''; } } catch (e) {} return i; } }); }
+    if (!d || !d.get || !d.configurable) continue;
+    Object.defineProperty(IM, k, {
+      configurable: true, enumerable: true,
+      set(v) { Object.defineProperty(IM, k, { value: v, writable: true, configurable: true, enumerable: true }); },
+      get() {
+        let r = L.res[k];
+        if (!r) { const i = new Image(); i.src = A[k]; i._src = ''; r = L.res[k] = { i, b: (i.naturalWidth * i.naturalHeight * 4) || 0, t: 0 }; L.bytes += r.b; }
+        r.t = L.tick; return r.i;
+      }
+    });
   }
 })();
+const imEvict = () => {
+  const L = IMLRU; L.tick++;
+  if (L.bytes <= L.MAX) return;
+  const ks = Object.keys(L.res).filter(k => L.res[k].t < L.tick - 2).sort((a, b) => L.res[a].t - L.res[b].t);
+  for (const k of ks) { if (L.bytes <= L.LOW) break; L.bytes -= L.res[k].b; delete L.res[k]; }
+};
 /* ================= v111: jouw units doen 25% meer schade aan vijanden ================= */
 const PBOOST = 1.25;
 const _drBAL = dmgRoll;
@@ -4830,6 +4848,8 @@ if (LOWMEM) {
   const _vg = vignette;
   vignette = function () { if (skipTop) { skipTop = false; return; } return _vg.apply(this, arguments); };
 }
+
+if (LOWMEM) { const _r = render; render = function () { imEvict(); return _r.apply(this, arguments); }; }
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
