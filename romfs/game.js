@@ -742,7 +742,7 @@ function walk() {
     P.tiles.shift(); if (!P.tiles.length) ui.path = null;
     if ((MAPSTEP++ & 1) === 0) sfx((STEPN++ & 1) ? 'step2' : 'step'); /* om de andere tegel: rustiger tempo */
     if (Rules.onCastle()) { ui.path = null; stop(); return; }
-    render(); setTimeout(tick, 70);
+    { const _t0 = Date.now(); render(); setTimeout(tick, Math.max(0, WALKMS - (Date.now() - _t0))); }
   };
   tick();
 }
@@ -1032,6 +1032,7 @@ drawTown = function () {
 };
 if (document.fonts && document.fonts.load) Promise.all(['600', '700', 'italic 600'].map(w => document.fonts.load(w + ' 13px "Cormorant Garamond"'))).then(() => { if (Rules.s) render(); }).catch(() => {});
 /* ===== Naadloos terrein: de vakjes bestaan nog in de regels, maar zijn niet meer te zien ===== */
+let WALKMS = 70;
 let TERR = null;
 let terrDraw = (c, cx, cy, vw, vh) => c.drawImage(TERR, cx * TS, cy * TS, vw * TS, vh * TS, 0, 0, vw * T, vh * T);
 const mkCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -4816,6 +4817,19 @@ addEventListener('keydown', e => {
   }
 });
 cvBot.addEventListener('pointerdown', () => { if (NAV.on) { NAV.on = false; NAV.f = null; render(); } });
+/* ================= v118: sneller lopen over de kaart op de 3DS/2DS ================= */
+if (LOWMEM) {
+  WALKMS = 45;   /* tijd per stap is nu "minstens 45 ms", niet meer "45 ms erbovenop" */
+  let skipTop = false, wk = 0;
+  const _dt = drawTop;
+  drawTop = function () {
+    /* tijdens het lopen het bovenste scherm om de andere stap overslaan (scheelt ongeveer een derde van het tekenwerk) */
+    if (ui.walking && ui.mode === 'map' && (wk++ & 1)) { skipTop = true; return; }
+    skipTop = false; return _dt.apply(this, arguments);
+  };
+  const _vg = vignette;
+  vignette = function () { if (skipTop) { skipTop = false; return; } return _vg.apply(this, arguments); };
+}
 
 ui.hasSave = hasSave(); ui.mode = 'title';
 render();
