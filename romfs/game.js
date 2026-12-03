@@ -2844,7 +2844,7 @@ SPELLS.rain.desc = 'schade aan alle vijanden'; SPELLS.rain.n = 'Sterrenregen';
 HEROES.aurelion.spell = 'smite'; HEROES.solarius.spell = 'dawn'; HEROES.celestian.spell = 'rain';
 HEROES.xerathul.spell = 'raise'; HEROES.vorgath.spell = 'blood'; HEROES.kaelthar.spell = 'soul';
 const BASE3 = ['bolt', 'haste', 'shield'];
-const availSp = H => BASE3.concat((H.learned || []).filter(i => GSPELLS.indexOf(i) >= 0));
+let availSp = H => BASE3.concat((H.learned || []).filter(i => GSPELLS.indexOf(i) >= 0));
 function bookOf(H) {
   const av = availSp(H);
   if (!Array.isArray(H.book)) H.book = av.slice(0, 4);
@@ -4406,9 +4406,147 @@ Battle.atk = function (u, t, ranged) {
 const PBOOST = 1.25;
 const _drBAL = dmgRoll;
 dmgRoll = function (a, d) { const r = _drBAL(a, d); return (a && d && a.side === 0 && d.side === 1) ? Math.max(1, Math.round(r * PBOOST)) : r; };
+/* ================= v113: spreuken aangepast + 6 nieuwe (Lichtschild, Steenhuid, Zwerm, Bliksemstorm, Reiziger, Teleport) ================= */
+/* --- aanpassingen --- */
+SPELLS.bolt.c = 4; SPELLS.bolt.desc = 'schade, groeit met spreukkracht';
+SPELLS.haste.desc = '+3 snelheid, eigen stapel'; SPELLS.shield.desc = '+6 verdediging, eigen stapel';
+SPELLS.raise.n = 'Doodsgolf'; SPELLS.blood.n = 'Bloeddorst';
+SPELLS.weak.gold = 400; SPELLS.slow.gold = 400;
+SPELLS.meteor.lvl = 3; SPELLS.meteor.gold = 1300; SPELLS.chain.lvl = 3; SPELLS.chain.gold = 1300;
+GUILD.lv[0].d = 'Leer 4 basis-spreuken'; GUILD.lv[1].d = 'Leer 4 sterkere spreuken';
+GUILD.lv.push({ c: { gold: 1600, ore: 8, crystal: 6 }, d: 'Leer de zwaarste spreuken' });
+/* --- nieuwe spreuken --- */
+SPELLS.ward = { n: 'Lichtschild', short: 'Lichtsch.', c: 5, foe: false, desc: 'volgende klap doet 50% minder', lvl: 1, gold: 450 };
+SPELLS.travel = { n: 'Reiziger', short: 'Reis', c: 6, foe: false, map: true, desc: 'kaart: +4 stappen, 1x per dag', lvl: 1, gold: 500 };
+SPELLS.stone = { n: 'Steenhuid', short: 'Steen', c: 8, foe: false, all: true, desc: 'heel je leger +2 verdediging', lvl: 2, gold: 800 };
+SPELLS.swarm = { n: 'Zwerm', short: 'Zwerm', c: 6, foe: false, desc: 'vlieger-stapel valt 1x twee keer aan', lvl: 2, gold: 800 };
+SPELLS.storm = { n: 'Bliksemstorm', short: 'Storm', c: 7, foe: true, all: true, desc: 'vijanden -1 snelheid, klap op sterkste', lvl: 2, gold: 900 };
+SPELLS.tele = { n: 'Teleport', short: 'Teleport', c: 8, foe: false, map: true, desc: 'kaart: held springt naar het kasteel', lvl: 2, gold: 700 };
+['ward', 'swarm', 'stone', 'storm'].forEach(i => { GSPELLS.push(i); });
+const MAPSP = ['travel', 'tele'], GORDER = ['weak', 'slow', 'ward', 'travel', 'stone', 'swarm', 'storm', 'tele', 'meteor', 'chain'];
+const mapKnown = H => (H.learned || []).filter(i => MAPSP.indexOf(i) >= 0);
+/* --- werking in gevecht --- */
+function castX(id, t) {
+  const b = this.b, H = Rules.s.hero, sp = SPELLS[id], dk = pFac() === 'dark', T = fxT();
+  if (H.sp < sp.c || b.castUsed) { b.log = 'Je kunt nu niet toveren.'; b.sel = null; return; }
+  const s0 = H.sp; H.sp -= sp.c; b.sel = null; b.menu = false;
+  const fx = (u, kind) => { fxAdd({ k: kind, at: [u.x, u.y], dark: dk }, T, 800); fxSnd(kind, T); };
+  if (id === 'ward') { t.ward = 1; fx(t, 'shield'); b.log = 'Lichtschild: ' + UN(t) + ' neemt de volgende klap half zo hard.'; }
+  else if (id === 'swarm') { t.zw = 1; fx(t, 'haste'); b.log = 'Zwerm: ' + UN(t) + ' mag 1x twee keer aanvallen.'; }
+  else if (id === 'stone') { let i = 0; for (const u of b.st) if (u.side === 0 && u.n > 0) { u.bd = (u.bd || 0) + 2; fxAdd({ k: 'shield', at: [u.x, u.y], dark: dk }, T + i * 90, 800); i++; } fxSnd('shield', T); b.log = 'Steenhuid: je hele leger krijgt +2 verdediging.'; }
+  else if (id === 'storm') {
+    const foes = b.st.filter(u => u.side === 1 && u.n > 0); let i = 0;
+    for (const u of foes) { u.sp = Math.max(1, spd(u) - 1); fxAdd({ k: 'slow', at: [u.x, u.y], dark: dk }, T + i * 90, 900); i++; }
+    const top = foes.slice().sort((a, c) => c.n * STATS[c.id].hp - a.n * STATS[a.id].hp)[0], dm = 12 + 8 * H.pow; let k = 0;
+    if (top) { const tb = snap(top), at = [top.x, top.y]; b.inSp = 1; try { k = hurt(top, dm); } finally { b.inSp = 0; } fxAdd({ k: 'bolt', at, dark: dk }, T + 200, 800); fxHit(top, tb, at, 'none', T + 390, { dark: dk }); if (top.n < 1) fxSnd('death', T + 570); }
+    fxSnd('bolt', T); b.log = 'Bliksemstorm: alle vijanden trager' + (top ? ', ' + dm + ' schade op ' + UN(top) + ', ' + k + ' gedood.' : '.');
+  }
+  noteCast(b, s0); this.endcheck();
+}
+const _cX = Battle.cast, _caX = Battle.castAll;
+Battle.cast = function (x, y) {
+  const b = this.b, id = b.sel, H = Rules.s.hero;
+  if (id === 'ward' || id === 'swarm') {
+    const t = this.at(x, y);
+    if (!t) { b.log = 'Kies een stapel als doel.'; return; }
+    if (t.side !== 0) { b.log = 'Kies een eigen stapel.'; return; }
+    if (id === 'swarm' && t.id !== 'flyer') { b.log = 'Kies een vliegende stapel.'; return; }
+    return castX.call(this, id, t);
+  }
+  if (id === 'bolt') { const p = H.pow; H.pow = p * 1.2; try { return _cX.call(this, x, y); } finally { H.pow = p; } }
+  const t = this.at(x, y), sp0 = H.sp, r = _cX.call(this, x, y);
+  if (t && H.sp < sp0) { if (id === 'haste') t.sp = (t.sp || 0) + 1; else if (id === 'shield') t.bd = (t.bd || 0) + 1; }
+  return r;
+};
+Battle.castAll = function (id) { if (id === 'stone' || id === 'storm') return castX.call(this, id, null); return _caX.call(this, id); };
+/* Lichtschild: eerstvolgende echte klap op die stapel doet de helft */
+const _drX = dmgRoll;
+dmgRoll = function (a, d) { const r = _drX(a, d), b = Battle.b; return (b && b.wOn && d === b.wT) ? Math.max(1, Math.round(r * .5)) : r; };
+const _atkX = Battle.atk;
+Battle.atk = function (u, t, r) {
+  const b = this.b; b.wT = t; b.wOn = !!(t && t.ward);
+  try { return _atkX.call(this, u, t, r); } finally { if (t && t.ward) { t.ward = 0; b.log = (b.log || '') + ' (Lichtschild)'; } b.wOn = false; b.atkd = u; }
+};
+/* Zwerm: na de eerste aanval is de vlieger nog een keer aan de beurt */
+const _finX = Battle.fin;
+Battle.fin = function () {
+  const b = this.b, u = b.cur;
+  if (u && u.zw > 0 && u.n > 0 && b.atkd === u && !b.done && u.side === 0 && b.st.some(s => s.side === 1 && s.n > 0)) { u.zw = 0; b.atkd = null; u.moved = false; u.mv = false; b.log = (b.log || '') + ' Zwerm: nog een aanval!'; return; }
+  b.atkd = null; return _finX.call(this);
+};
+/* --- kaartspreuken (Reiziger, Teleport): knop Magie op de kaart --- */
+const MSP = { msg: '' };
+function castMap(id) {
+  const s = Rules.s, H = s.hero, sp = SPELLS[id];
+  if (H.down > 0) { MSP.msg = 'Je held is verslagen.'; return; }
+  if (H.sp < sp.c) { MSP.msg = 'Te weinig spreukpunten (' + sp.c + ').'; return; }
+  if (id === 'travel') { if (H.trv === s.day) { MSP.msg = 'Reiziger kan maar 1x per dag.'; return; } H.sp -= sp.c; H.trv = s.day; H.mp += 4; MSP.msg = 'Reiziger: +4 stappen!'; }
+  else { if (H.x === CASTLE.x && H.y === CASTLE.y) { MSP.msg = 'Je staat al in het kasteel.'; return; } H.sp -= sp.c; H.x = CASTLE.x; H.y = CASTLE.y; ui.path = null; ui.cam = null; ui.sel = null; try { reveal(s, H.x, H.y, 5); } catch (e) {} MSP.msg = 'Teleport: je staat in het kasteel!'; }
+}
+function closeMsp() { ui.mode = 'map'; ui.panel = 'walk'; }
+function drawMspTop() {
+  const s = Rules.s, H = s.hero, g = tc.createLinearGradient(0, 0, 0, 240); g.addColorStop(0, '#1c1a3a'); g.addColorStop(1, '#0c0a1c'); tc.fillStyle = g; tc.fillRect(0, 0, 400, 240); frame(tc, 400, 240);
+  txt(tc, 'Kaartspreuken', 200, 30, 18, '#f2d27a', 'center', 700);
+  portrait(tc, H.id, 30, 56, 80, 92, false); txt(tc, H.name, 70, 164, 12, '#fff', 'center', 700);
+  txt(tc, 'Spreukpunten ' + H.sp + '/' + maxSp(H), 130, 76, 12, '#9ec8ff', 'left', 700); txt(tc, 'Stappen ' + H.mp + '/' + H.max, 130, 96, 12, '#fbe9b0', 'left', 700);
+  mapKnown(H).forEach((id, i) => { const sp = SPELLS[id]; txt(tc, sp.n + ' (' + sp.c + ')', 130, 124 + i * 36, 13, '#fff', 'left', 700); txt(tc, sp.desc, 130, 140 + i * 36, 10.5, '#9fe08f', 'left', 600); });
+  if (MSP.msg) txt(tc, MSP.msg, 200, 216, 12, '#ffd35a', 'center', 700);
+}
+function drawMspBottom() {
+  buttons = []; mapBox = null; panelBg(); const H = Rules.s.hero;
+  txt(bc, 'Kies een kaartspreuk', 160, 22, 14, '#f2d27a', 'center', 700);
+  mapKnown(H).forEach((id, i) => { const sp = SPELLS[id]; button(sp.n + '  ·  mana ' + sp.c, 20, 44 + i * 40, 280, 34, () => castMap(id), H.sp >= sp.c); });
+  button('Terug', 8, 204, 304, 30, () => closeMsp(), true);
+}
+const _rMS = render;
+render = function () { if (ui.mode === 'mspell') { musicFor(0); drawMspTop(); drawMspBottom(); return; } _rMS(); };
+addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (ui.mode === 'mspell' && (k === 'escape' || k === 'backspace')) { closeMsp(); render(); } });
+const _dwbX = drawWalkBottom;
+drawWalkBottom = function () { _dwbX(); const H = Rules.s.hero; if (H && mapKnown(H).length) button('Magie', 8, 17, 64, 18, () => { MSP.msg = ''; ui.mode = 'mspell'; }, true); };
+/* --- Magiergilde: lijst met pagina's --- */
+let GPG = 0;
+drawGuildTab = function () {
+  const s = Rules.s, H = s.hero, L = s.built.guild | 0, max = L >= GUILD.lv.length;
+  let y = 62; rowBg(12, y, 296, 20);
+  txt(bc, 'Magiergilde' + (L ? ' niv ' + L : ''), 18, y + 6, 10.5, '#fff', 'left', 700);
+  if (max) txt(bc, 'Maximaal', 300, y + 11, 10, '#9fe08f', 'right', 700);
+  else { costRow(bc, 18, y + 15, GUILD.lv[L].c); button(L ? 'Upgrade' : 'Bouw', 244, y + 2, 56, 16, () => guildBuild(), canPay(GUILD.lv[L].c) && !s.builtToday); }
+  if (!L) { txt(bc, 'Bouw het gilde om nieuwe spreuken', 160, 110, 11, '#fbe9b0', 'center', 600); txt(bc, 'voor je held te leren.', 160, 124, 11, '#fbe9b0', 'center', 600); return; }
+  const pages = Math.ceil(GORDER.length / 4); if (GPG >= pages) GPG = pages - 1;
+  button('<', 150, y + 2, 24, 16, () => { GPG = Math.max(0, GPG - 1); }, GPG > 0); button('>', 178, y + 2, 24, 16, () => { GPG = Math.min(pages - 1, GPG + 1); }, GPG < pages - 1);
+  y = 84; const have = H.learned || [];
+  for (const id of GORDER.slice(GPG * 4, GPG * 4 + 4)) {
+    const sp = SPELLS[id], got = have.indexOf(id) >= 0, lock = L < sp.lvl; rowBg(12, y, 296, 22);
+    txt(bc, sp.n + '  ·  mana ' + sp.c, 18, y + 8, 11, lock ? '#a89a7a' : '#fff', 'left', 700);
+    txt(bc, sp.desc, 18, y + 17, 8.5, '#f2d27a', 'left', 'italic 600');
+    if (got) txt(bc, 'Geleerd', 300, y + 12, 10, '#9fe08f', 'right', 700);
+    else if (lock) txt(bc, 'Gilde niv ' + sp.lvl, 300, y + 12, 10, '#f2d27a', 'right', 700);
+    else button('Leer ' + sp.gold, 232, y + 2, 68, 18, () => learnSpell(id), s.gold >= sp.gold);
+    y += 23;
+  }
+};
+/* --- spreukenboek: pagina's (kaartspreuken horen er niet in) --- */
+let BPG = 0;
+drawBookBottom = function () {
+  buttons = []; mapBox = null; panelBg(); const H = Rules.s.hero, D = HEROES[H.id], bk = bookOf(H), av = availSp(H).filter(i => !SPELLS[i].map), per = 6, pages = Math.max(1, Math.ceil(av.length / per)); if (BPG >= pages) BPG = pages - 1;
+  txt(bc, 'Spreukenboek', 160, 14, 14, '#f2d27a', 'center', 700);
+  if (pages > 1) { button('<', 8, 3, 40, 20, () => { BPG = Math.max(0, BPG - 1); }, BPG > 0); button('>', 272, 3, 40, 20, () => { BPG = Math.min(pages - 1, BPG + 1); }, BPG < pages - 1); }
+  txt(bc, BOOK.msg || ('Kies 4 spreuken (' + bk.length + '/4). Tik om te wisselen.' + (pages > 1 ? ' Blz ' + (BPG + 1) + '/' + pages : '')), 160, 29, 9.5, BOOK.msg && BOOK.msg.indexOf('vol') > 0 ? '#ff9a8a' : '#fbe9b0', 'center', 600);
+  const us = SPELLS[D.spell]; rowBg(12, 36, 296, 19); txt(bc, '★ ' + us.n + '  ·  mana ' + us.c, 20, 46, 11, '#ffe27a', 'left', 700); txt(bc, 'Uniek, altijd je 5e', 302, 46, 9, '#f2d27a', 'right', 'italic 600');
+  av.slice(BPG * per, BPG * per + per).forEach((id, i) => {
+    const sp = SPELLS[id], y = 58 + i * 21, on = bk.indexOf(id) >= 0;
+    button('', 12, y, 296, 19, () => bookToggle(id), true);
+    bc.fillStyle = on ? '#d9b24a' : 'rgba(0,0,0,.5)'; bc.fillRect(20, y + 5, 9, 9); bc.strokeStyle = GOLD2; bc.strokeRect(20.5, y + 5.5, 8, 8);
+    txt(bc, sp.n + '  ·  mana ' + sp.c, 36, y + 13, 10.5, on ? '#fff' : '#cbbf9f', 'left', 700); txt(bc, sp.desc || '', 302, y + 13, 7.5, '#f2d27a', 'right', 'italic 600');
+  });
+  if (av.length < 7) txt(bc, 'Leer meer spreuken in het Magiergilde.', 160, 58 + av.length * 21 + 10, 9.5, '#c9b890', 'center', 'italic 600');
+  button('Terug', 8, 210, 304, 24, () => closeBook(), true);
+};
+/* --- kaartspreuken horen niet in het gevechtsboek --- */
+availSp = H => BASE3.concat((H.learned || []).filter(i => GSPELLS.indexOf(i) >= 0 && !(SPELLS[i] && SPELLS[i].map)));
 /* ================= v106: Codex (in het optiesmenu): units, helden, wilde vijanden en burchtbazen ================= */
 const CDX = { tab: 0, fac: 0, page: 0, sel: 0, back: null };
-const CDX_TABS = ['Units', 'Helden', 'Wild', 'Bazen'];
+const CDX_TABS = ['Units', 'Helden', 'Wild', 'Bazen', 'Magie'];
 const CDX_FACS = [['good', 'Licht'], ['dark', 'Duister'], ['human', 'Rijk'], ['elf', 'Elfen']];
 const CDX_UIDS = ['spear', 'bow', 'knight', 'flyer', 'heavy'];
 const CDX_ROLE = { spear: 'Voetsoldaat. Speer: valt ook 2 vakjes ver aan.', bow: 'Schutter: schiet op afstand (12 schoten).', knight: 'Sterke eenheid.', flyer: 'Vliegende eenheid.', heavy: 'Zware eenheid: doet veel schade aan muren en poorten.' };
@@ -4443,6 +4581,11 @@ function cdxItems() {
     const S = STATS[w[0]];
     return { name: w[1], sub: 'Wilde vijand', spr: w[0], lines: ['Leven ' + S.hp + '   Aanval ' + S.a + '   Verdediging ' + S.d, 'Schade ' + S.lo + '-' + S.hi + '   Snelheid ' + S.sp + (S.sh ? '   Schiet (' + S.sh + ')' : '')], desc: w[2] };
   });
+  if (CDX.tab === 4) return Object.keys(SPELLS).map(k => {
+    const S = SPELLS[k], hs = Object.keys(HEROES).filter(id => HEROES[id].spell === k).map(id => HEROES[id].name);
+    const col = S.foe ? (S.all ? '#ff8a4a' : '#ff5a5a') : '#6ad0ff';
+    return { name: S.n, sub: S.map ? 'Kaartspreuk (buiten gevechten)' : S.foe ? (S.all ? 'Spreuk tegen alle vijanden' : 'Spreuk tegen een vijand') : (S.all ? 'Spreuk voor je hele leger' : 'Spreuk voor je eigen leger'), orb: col, ch: S.n[0], lines: ['Kosten ' + S.c + ' spreukpunten', S.lvl ? 'Te leren: gilde niveau ' + S.lvl + ', ' + S.gold + ' goud' : (hs.length ? 'Eigen spreuk van een held' : 'Standaard spreuk voor alle helden')].concat(hs.length ? ['Held: ' + hs.join(', ')] : []), desc: S.desc.charAt(0).toUpperCase() + S.desc.slice(1) + '.' };
+  });
   return Object.keys(MONS).map(k => {
     const M = MONS[k], c = M.cost;
     return { name: M.n, sub: 'Baas van de Wachtburcht', key: 'g_' + k, lines: ['Aanval ' + M.a + '   Verdediging ' + M.d, 'Snelheid ' + M.sp + (M.fly ? '   Vliegt' : ''), 'Groeit mee met de dag.', 'Kleine versie: ' + M.m, 'Kopen: ' + c.wood + ' hout, ' + c.ore + ' erts, ' + c.crystal + ' kristal'], desc: M.t };
@@ -4453,6 +4596,7 @@ function cdxImg(c, k, x, y, w, h) {
   c.drawImage(im, x + (w - im.naturalWidth * s) / 2, y + (h - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s);
 }
 function cdxPic(c, it, x, y, w, h) {
+  if (it.orb) { const r = Math.min(w, h) * .36, cx = x + w / 2, cy = y + h / 2, g = c.createRadialGradient(cx - r * .3, cy - r * .3, r * .1, cx, cy, r); g.addColorStop(0, '#fff'); g.addColorStop(.35, it.orb); g.addColorStop(1, '#201020'); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, 6.2832); c.fill(); c.strokeStyle = '#ffe48a'; c.lineWidth = 1.5; c.stroke(); txt(c, it.ch, cx, cy + r * .3, r * .9, '#fff', 'center', 700); return; }
   if (it.spr) { drawSprite(c, it.spr, 0, x + w / 2, y + h * .58, Math.min(w, h) * (h < 60 ? .27 : .36)); return; }
   cdxImg(c, it.key, x, y, w, h);
 }
@@ -4471,14 +4615,14 @@ function drawCdxTop() {
 }
 function drawCdxBottom() {
   buttons = []; mapBox = null; panelBg();
-  CDX_TABS.forEach((n, i) => { button(n, 8 + i * 77, 8, 73, 26, () => { CDX.tab = i; CDX.page = 0; CDX.sel = 0; }, CDX.tab !== i); });
+  CDX_TABS.forEach((n, i) => { button(n, 8 + i * 62, 8, 58, 26, () => { CDX.tab = i; CDX.page = 0; CDX.sel = 0; }, CDX.tab !== i); });
   const sub = CDX.tab < 2; let y0 = 40;
   if (sub) { CDX_FACS.forEach((f, i) => { button(f[1], 8 + i * 77, 38, 73, 22, () => { CDX.fac = i; CDX.page = 0; CDX.sel = 0; }, CDX.fac !== i); }); y0 = 66; }
   const L = cdxItems(), per = sub ? 5 : 6, rh = 27, pages = Math.max(1, Math.ceil(L.length / per)); if (CDX.page >= pages) CDX.page = pages - 1;
   for (let j = 0; j < per; j++) {
     const i = CDX.page * per + j, it = L[i]; if (!it) break; const y = y0 + j * rh;
     button(it.name, 8, y, 304, rh - 3, () => { CDX.sel = i; }, true);
-    cdxPic(bc, { key: it.ikey || it.key, spr: it.spr }, 12, y + 1, 30, rh - 5);
+    cdxPic(bc, { key: it.ikey || it.key, spr: it.spr, orb: it.orb, ch: it.ch }, 12, y + 1, 30, rh - 5);
     if (CDX.sel === i) { bc.strokeStyle = '#ffe48a'; bc.lineWidth = 2; bc.strokeRect(9, y + 1, 302, rh - 5); }
   }
   button('Terug', 8, 204, 96, 30, () => closeCodex(), true);
