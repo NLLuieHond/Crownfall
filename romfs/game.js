@@ -4067,12 +4067,14 @@ MONK.forEach(k => { monStat('gm_' + k, 500, 'g'); monStat('pm_' + k, 140, 'p'); 
   for (const k of MONK) Object.defineProperty(IM, 'gm_' + k, { configurable: true, enumerable: false, get() { return IM['g_' + k]; } });
 })();
 const _dsMN = drawSprite;
-const _drawG = (c, id, side, cx, cy, R) => { if (!(id in HIRES) && okI(id)) { const im = IM[id]; HIRES[id] = Math.max(im.naturalWidth, im.naturalHeight * .9) * .0074; } return _dsMN.call(null, c, id, side, cx, cy, R); };
+let MONMAP = false;
+const hiK = id => { const im = IM[id]; return Math.max(im.naturalWidth, im.naturalHeight * .9) * (MONMAP ? .0108 : .0074); };
+const _drawG = (c, id, side, cx, cy, R) => { if (okI(id)) HIRES[id] = hiK(id); return _dsMN.call(null, c, id, side, cx, cy, R); };
 drawSprite = function (c, id, side, cx, cy, R) {
   if (typeof id === 'string') {
     if (id.startsWith('pm_')) return drawSprite(c, 'gm_' + id.slice(3), side, cx, cy + .8 * R * .38, R * .62);
     if (id.startsWith('gm_') && R < 12) { const R2 = R * 1.15; return _drawG(c, id, side, cx, cy - .8 * (R2 - R), R2); }
-    if (id.startsWith('gm_') && !(id in HIRES) && okI(id)) { const im = IM[id]; HIRES[id] = Math.max(im.naturalWidth, im.naturalHeight * .9) * .0074; }
+    if (id.startsWith('gm_') && okI(id)) HIRES[id] = hiK(id);
   }
   return _dsMN.call(this, c, id, side, cx, cy, R);
 };
@@ -4174,7 +4176,7 @@ drawView = function (c, vw, vh, z, hs) {
   _dvMN.apply(this, arguments);
   const s = Rules.s, f = s && s.foes && s.foes.find(isGuard); if (!f || !s.seen || !s.seen[f.y] || !s.seen[f.y][f.x]) return;
   const cm = viewCam(vw, vh); if (f.x < cm.x || f.x >= cm.x + vw || f.y < cm.y || f.y >= cm.y + vh) return;
-  const px = (f.x - cm.x) * T, py = (f.y - cm.y) * T; c.save(); c.scale(z, z); drawSprite(c, f.id, 1, px + 8, py + 9, 8); c.restore();
+  const px = (f.x - cm.x) * T, py = (f.y - cm.y) * T; c.save(); c.scale(z, z); MONMAP = true; try { drawSprite(c, f.id, 1, px + 8, py + 9, 8); } finally { MONMAP = false; } c.restore();
 };
 try { globalThis.__mon = { MONS, monStat, buyPet, ensureG, powerNoMon, isGuard, drawPetBottom, drawPetTop }; } catch (e) {}
 /* ===== v101: speer (Zonnewachter e.d.) valt ook aan met één vakje ertussen ===== */
@@ -4396,9 +4398,9 @@ frame = function (c, w, h) {
 /* eenheden draaien zich naar hun tegenstander bij een aanval */
 const _atkFC = Battle.atk;
 Battle.atk = function (u, t, ranged) {
-  if (u && t && t.x !== u.x) {
-    u.fc = t.x < u.x ? 1 : 0; u.fx = u.x; u.fy = u.y;
-    t.fc = t.x < u.x ? 0 : 1; t.fx = t.x; t.fy = t.y;
+  if (u && t) {
+    const ux = u.x + ((u.y & 1) ? .5 : 0), tx = t.x + ((t.y & 1) ? .5 : 0);
+    if (tx !== ux) { u.fc = tx < ux ? 1 : 0; u.fx = u.x; u.fy = u.y; t.fc = tx < ux ? 0 : 1; t.fx = t.x; t.fy = t.y; }
   }
   return _atkFC.apply(this, arguments);
 };
@@ -4544,6 +4546,34 @@ drawBookBottom = function () {
 };
 /* --- kaartspreuken horen niet in het gevechtsboek --- */
 availSp = H => BASE3.concat((H.learned || []).filter(i => GSPELLS.indexOf(i) >= 0 && !(SPELLS[i] && SPELLS[i].map)));
+/* ================= v114: gevallen stapels opwekken (Doodsgolf, Opwekking, Zonnegenezing) ================= */
+const REVIVE = { raise: [20, 16, 'raise', 'raise', 1200], heal: [20, 12, 'heal', 'heal', 1100], dheal: [20, 12, 'heal', 'dheal', 1100] };
+const fallen = b => b.st.filter(u => u.side === 0 && u.n < 1 && (u.n0 | 0) > 0 && String(u.id).indexOf('pm_') !== 0);
+const cellFree = (b, x, y) => x >= 0 && y >= 0 && x < BC && y < BR && !b.st.some(u => u.n > 0 && u.x === x && u.y === y) && !(b.siege && x === SGW);
+const _cRV = Battle.cast;
+Battle.cast = function (x, y) {
+  const b = this.b, id = b.sel, R = REVIVE[id];
+  if (!R || this.at(x, y)) return _cRV.call(this, x, y);
+  const H = Rules.s.hero, sp = SPELLS[id], dead = fallen(b);
+  if (!dead.length) { b.log = 'Er zijn geen gevallen stapels om op te wekken.'; return; }
+  let d = dead.find(u => u.x === x && u.y === y) || (dead.length === 1 ? dead[0] : null);
+  if (!d) { b.log = 'Tik op het vakje waar een stapel is gevallen (groene ring).'; return; }
+  let px = d.x, py = d.y; if (!cellFree(b, px, py)) { px = x; py = y; }
+  if (!cellFree(b, px, py)) { b.log = 'Dat vakje is niet vrij.'; return; }
+  if (H.sp < sp.c || b.castUsed) { b.log = 'Je kunt nu niet toveren.'; b.sel = null; return; }
+  const s0 = H.sp; H.sp -= sp.c; b.sel = null; b.menu = false;
+  const M = STATS[d.id].hp, cap = d.n0 * M, add = R[0] + R[1] * H.pow, nt = Math.max(1, Math.min(cap, add)), T = fxT(), dk = pFac() === 'dark' || id === 'raise' || id === 'dheal';
+  const tb = snap(d); d.x = px; d.y = py; d.n = Math.ceil(nt / M); d.hp = nt - (d.n - 1) * M; d.ret = true; d.w = false; d.mv = false; d.fc = null;
+  const at = [px, py]; fxAdd({ k: R[2], at, dark: dk }, T, R[4]); fxSnd(R[3], T); fxHit(d, tb, at, 'none', T + 560, { dark: dk });
+  b.log = sp.n + ': ' + d.n + ' ' + UN(d) + ' keren terug uit de doden!';
+  noteCast(b, s0); this.endcheck();
+};
+const _dbRV = drawBattle;
+drawBattle = function (c, R, ox, oy) {
+  _dbRV.call(this, c, R, ox, oy);
+  const b = Battle.b; if (!b || b.done || !b.sel || !REVIVE[b.sel] || fxBusy()) return;
+  for (const d of fallen(b)) { if (!cellFree(b, d.x, d.y)) continue; const p = hexC(d.x, d.y, R, ox, oy); hexPath(c, p[0], p[1], R - .5); c.strokeStyle = '#7dff9a'; c.lineWidth = 2; c.stroke(); txt(c, '+', p[0], p[1] + 4, R * .9, '#caffd6', 'center', 700); }
+};
 /* ================= v106: Codex (in het optiesmenu): units, helden, wilde vijanden en burchtbazen ================= */
 const CDX = { tab: 0, fac: 0, page: 0, sel: 0, back: null };
 const CDX_TABS = ['Units', 'Helden', 'Wild', 'Bazen', 'Magie'];
