@@ -909,7 +909,7 @@ function drawPathOn(c, cx, cy) {
 function drawView(c, vw, vh, z, hs) {
   const s = Rules.s, cm = viewCam(vw, vh), cx = cm.x, cy = cm.y;
   VZ = z; c.save(); c.scale(z, z);
-  if (terr()) c.drawImage(TERR, cx * TS, cy * TS, vw * TS, vh * TS, 0, 0, vw * T, vh * T);
+  if (terr()) terrDraw(c, cx, cy, vw, vh);
   else for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) drawTile(c, s.map[cy + y][cx + x], cx + x, cy + y, x * T, y * T);
   drawCastle(c, (CASTLE.x - cx) * T, (CASTLE.y - cy) * T); rvDrawCastles(c, cx, cy, T);
   for (const k of s.chests) if (k.x >= cx && k.x < cx + vw && k.y >= cy && k.y < cy + vh) drawChest(c, (k.x - cx) * T, (k.y - cy) * T);
@@ -1033,6 +1033,7 @@ drawTown = function () {
 if (document.fonts && document.fonts.load) Promise.all(['600', '700', 'italic 600'].map(w => document.fonts.load(w + ' 13px "Cormorant Garamond"'))).then(() => { if (Rules.s) render(); }).catch(() => {});
 /* ===== Naadloos terrein: de vakjes bestaan nog in de regels, maar zijn niet meer te zien ===== */
 let TERR = null;
+let terrDraw = (c, cx, cy, vw, vh) => c.drawImage(TERR, cx * TS, cy * TS, vw * TS, vh * TS, 0, 0, vw * T, vh * T);
 const mkCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 function soft(img, size, inner) {
   const c = mkCv(size, size), x = c.getContext('2d'); x.drawImage(img, 0, 0, size, size);
@@ -4418,45 +4419,80 @@ const blotsRow = (q, M, U, rx, ry, rw, ty) => {
   }
 };
 const _btLM = buildTerrain;
+/* v117: het terrein wordt alleen rond het zichtbare stuk bewaard (een "venster"), niet de hele kaart.
+   Scheelt ~3,4 MB. Loopt het beeld uit het venster, dan wordt een nieuw venster getekend. */
+let TWIN = null;
+const TMX = 160, TMY = 128;
 buildTerrain = function () {
   if (!LOWMEM) return _btLM.apply(this, arguments);
-  /* zelfde tekening als voorheen, maar zonder de tweede grote laag (scheelt 4,7 MB piekgeheugen) */
-  const s = Rules.s, M = s.map, U = 32, W = MW * U, H = MH * U, c = mkCv(W, H), x = c.getContext('2d');
+  TWIN = null; return { win: true };
+};
+const terrRegion = (ox, oy, w, h) => {
+  const s = Rules.s, M = s.map, U = 32, c = mkCv(w, h), x = c.getContext('2d');
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  tileFill(x, mirrorTile(IM.grass1, .12, 32), 64, W, H, 0);
+  const tx0 = Math.max(0, Math.floor(ox / U) - 3), tx1 = Math.min(MW, Math.ceil((ox + w) / U) + 3), ty0 = Math.max(0, Math.floor(oy / U) - 3), ty1 = Math.min(MH, Math.ceil((oy + h) / U) + 3);
+  x.save(); x.translate(-ox, -oy);
+  { const g = mirrorTile(IM.grass1, .12, 32); for (let yy = oy; yy < oy + h; yy += 64) for (let xx = ox; xx < ox + w; xx += 64) x.drawImage(g, xx, yy); }
   const sd = soft(IM.dirt, 56, .25), sg = soft(IM.grass2, 52, .3), sf = soft(IM.forest, 56, .3), sf2 = soft(IM.forest, 46, .3), sm = soft(IM.mount, 76, .3);
-  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (M[ty][tx] === GRASS) {
-    const h = hash(tx, ty), jx = (h >>> 3) % 11 - 5, jy = (h >>> 6) % 11 - 5;
-    if (h % 9 === 0) x.drawImage(sd, tx * U + U / 2 - 28 + jx, ty * U + U / 2 - 28 + jy); else if (h % 4 === 0) x.drawImage(sg, tx * U + U / 2 - 26 + jx, ty * U + U / 2 - 26 + jy);
+  for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) if (M[ty][tx] === GRASS) {
+    const h2 = hash(tx, ty), jx = (h2 >>> 3) % 11 - 5, jy = (h2 >>> 6) % 11 - 5;
+    if (h2 % 9 === 0) x.drawImage(sd, tx * U + U / 2 - 28 + jx, ty * U + U / 2 - 28 + jy); else if (h2 % 4 === 0) x.drawImage(sg, tx * U + U / 2 - 26 + jx, ty * U + U / 2 - 26 + jy);
   }
+  x.restore();
+  const mw = tx1 - tx0, mh = ty1 - ty0;
   const mask = dil => {
-    const lo = mkCv(MW * 4, MH * 4), l = lo.getContext('2d'); l.fillStyle = '#fff';
-    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (M[ty][tx] === WATER) l.fillRect(tx * 4 - dil, ty * 4 - dil, 4 + 2 * dil, 4 + 2 * dil);
-    const mid = mkCv(MW * 16, MH * 16), m = mid.getContext('2d'); m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high'; m.drawImage(lo, 0, 0, mid.width, mid.height);
+    const lo = mkCv(mw * 4, mh * 4), l = lo.getContext('2d'); l.fillStyle = '#fff';
+    for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) if (M[ty][tx] === WATER) l.fillRect((tx - tx0) * 4 - dil, (ty - ty0) * 4 - dil, 4 + 2 * dil, 4 + 2 * dil);
+    const mid = mkCv(mw * 16, mh * 16), m = mid.getContext('2d'); m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high'; m.drawImage(lo, 0, 0, mid.width, mid.height);
     return mid;
   };
   const nearW = (tx, ty) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M[ty + dy] && M[ty + dy][tx + dx] === WATER) return true; return false; };
-  const runs = []; for (let ty = 0; ty < MH; ty++) { let st = -1; for (let tx = 0; tx <= MW; tx++) { const n = tx < MW && nearW(tx, ty); if (n && st < 0) st = tx; else if (!n && st >= 0) { runs.push([st, tx, ty]); st = -1; } } }
-  const tmp = mkCv(W, U), q = tmp.getContext('2d'); q.imageSmoothingEnabled = true;
+  const runs = []; for (let ty = ty0; ty < ty1; ty++) { let st = -1; for (let tx = tx0; tx <= tx1; tx++) { const n = tx < tx1 && nearW(tx, ty); if (n && st < 0) st = tx; else if (!n && st >= 0) { runs.push([st, tx, ty]); st = -1; } } }
+  const tmp = mkCv(mw * U, U), q = tmp.getContext('2d'); q.imageSmoothingEnabled = true;
   const layer = (fill, m, B) => {
     for (const [t0, t1, ty] of runs) {
       const rx = t0 * U, rw = (t1 - t0) * U, ry = ty * U;
       q.globalCompositeOperation = 'source-over';
       if (typeof fill === 'string') { q.fillStyle = fill; q.fillRect(0, 0, rw, U); }
-      else for (let x0 = 0; x0 < rw; x0 += 64) { const w = Math.min(64, rw - x0); q.drawImage(fill, 0, ry % 64, w, Math.min(64 - ry % 64, U), x0, 0, w, Math.min(64 - ry % 64, U)); if (64 - ry % 64 < U) q.drawImage(fill, 0, 0, w, U - (64 - ry % 64), x0, 64 - ry % 64, w, U - (64 - ry % 64)); }
+      else for (let x0 = 0; x0 < rw; x0 += 64) { const w2 = Math.min(64, rw - x0); q.drawImage(fill, 0, ry % 64, w2, Math.min(64 - ry % 64, U), x0, 0, w2, Math.min(64 - ry % 64, U)); if (64 - ry % 64 < U) q.drawImage(fill, 0, 0, w2, U - (64 - ry % 64), x0, 64 - ry % 64, w2, U - (64 - ry % 64)); }
       if (B) blotsRow(q, M, U, rx, ry, rw, ty);
-      q.globalCompositeOperation = 'destination-in'; q.drawImage(m, t0 * 16, ty * 16, (t1 - t0) * 16, 16, 0, 0, rw, U); q.globalCompositeOperation = 'source-over';
-      x.drawImage(tmp, 0, 0, rw, U, rx, ry, rw, U);
+      q.globalCompositeOperation = 'destination-in'; q.drawImage(m, (t0 - tx0) * 16, (ty - ty0) * 16, (t1 - t0) * 16, 16, 0, 0, rw, U); q.globalCompositeOperation = 'source-over';
+      x.drawImage(tmp, 0, 0, rw, U, rx - ox, ry - oy, rw, U);
     }
   };
   layer('#cdb87a', mask(2)); layer(waterTile(), mask(0), true);
-  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
-    const t = M[ty][tx], h = hash(tx, ty), jx = (h >>> 3) % 9 - 4, jy = (h >>> 6) % 9 - 4, cx = tx * U + U / 2, cy = ty * U + U / 2;
+  x.save(); x.translate(-ox, -oy);
+  for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
+    const t = M[ty][tx];
+    if (t !== FOREST && t !== MOUNT) continue;
+    const h2 = hash(tx, ty), jx = (h2 >>> 3) % 9 - 4, jy = (h2 >>> 6) % 9 - 4, cx = tx * U + U / 2, cy = ty * U + U / 2;
     if (t === FOREST) { x.drawImage(sf, cx - 28 + jx, cy - 28 + jy); x.drawImage(sf2, cx - 23 - jx + 8, cy - 23 - jy + 6); }
-    else if (t === MOUNT) x.drawImage(sm, cx - 27, cy - 31, 54, 54);
+    else x.drawImage(sm, cx - 27, cy - 31, 54, 54);
   }
+  x.restore();
   return c;
 };
+terrDraw = function (c, cx, cy, vw, vh) {
+  if (!LOWMEM || !TERR || !TERR.win) return c.drawImage(TERR, cx * TS, cy * TS, vw * TS, vh * TS, 0, 0, vw * T, vh * T);
+  const U = 32, W = MW * U, H = MH * U, sx = cx * TS, sy = cy * TS, sw = vw * TS, sh = vh * TS;
+  if (!TWIN || sx < TWIN.ox || sy < TWIN.oy || sx + sw > TWIN.ox + TWIN.w || sy + sh > TWIN.oy + TWIN.h) {
+    TWIN = null;
+    const w = Math.min(W, Math.ceil((sw + 2 * TMX) / 64) * 64), h = Math.min(H, Math.ceil((sh + 2 * TMY) / 64) * 64);
+    const ox = Math.max(0, Math.min(W - w, Math.round((sx - TMX) / 64) * 64)), oy = Math.max(0, Math.min(H - h, Math.round((sy - TMY) / 64) * 64));
+    TWIN = { c: terrRegion(ox, oy, w, h), ox, oy, w, h };
+  }
+  c.drawImage(TWIN.c, sx - TWIN.ox, sy - TWIN.oy, sw, sh, 0, 0, vw * T, vh * T);
+};
+
+/* v117: plaatjes-tekst (base64) vrijgeven zodra het plaatje uitgepakt is: scheelt ~3 MB geheugen */
+if (LOWMEM) (function () {
+  for (const A of [ASSETS2, ASSETS3, ASSETS4, ASSETS5]) for (const k of Object.keys(A)) delete A[k];   /* ASSETS houdt dezelfde tekst al vast */
+  for (const k of Object.keys(SGI)) { const i = SGI[k]; if (i && i.complete) { i._src = ''; delete ASSETS7[k]; } }
+  for (const A of [ASSETS, ASSETS6]) for (const k of Object.keys(A)) {
+    const d = Object.getOwnPropertyDescriptor(IM, k);
+    if (d && d.get && d.configurable) { const g = d.get; Object.defineProperty(IM, k, { configurable: true, enumerable: true, set: d.set, get() { const i = g.call(this); try { if (i && i.complete) { i._src = ''; A[k] = ''; } } catch (e) {} return i; } }); }
+  }
+})();
 /* ================= v111: jouw units doen 25% meer schade aan vijanden ================= */
 const PBOOST = 1.25;
 const _drBAL = dmgRoll;
