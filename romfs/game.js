@@ -909,7 +909,7 @@ function drawPathOn(c, cx, cy) {
 function drawView(c, vw, vh, z, hs) {
   const s = Rules.s, cm = viewCam(vw, vh), cx = cm.x, cy = cm.y;
   VZ = z; c.save(); c.scale(z, z);
-  if (terr()) c.drawImage(TERR, cx * 32, cy * 32, vw * 32, vh * 32, 0, 0, vw * T, vh * T);
+  if (terr()) c.drawImage(TERR, cx * TS, cy * TS, vw * TS, vh * TS, 0, 0, vw * T, vh * T);
   else for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) drawTile(c, s.map[cy + y][cx + x], cx + x, cy + y, x * T, y * T);
   drawCastle(c, (CASTLE.x - cx) * T, (CASTLE.y - cy) * T); rvDrawCastles(c, cx, cy, T);
   for (const k of s.chests) if (k.x >= cx && k.x < cx + vw && k.y >= cy && k.y < cy + vh) drawChest(c, (k.x - cx) * T, (k.y - cy) * T);
@@ -4403,6 +4403,59 @@ Battle.atk = function (u, t, ranged) {
     if (tx !== ux) { u.fc = tx < ux ? 1 : 0; u.fx = u.x; u.fy = u.y; t.fc = tx < ux ? 0 : 1; t.fx = t.x; t.fy = t.y; }
   }
   return _atkFC.apply(this, arguments);
+};
+/* ================= v116: minder geheugen op de 3DS (2DS/oude 3DS hebben veel minder) ================= */
+const LOWMEM = typeof __decode === 'function' || !!globalThis.__lowmem;
+let TS = 32;   /* pixels per vakje in de terrein-afbeelding */
+/* de lichte/donkere vlekken op het water, alleen voor het stukje (rij) dat nu bewerkt wordt */
+const blotsRow = (q, M, U, rx, ry, rw, ty) => {
+  const lt = blotSpr('rgba(150,215,255,.12)'), dk = blotSpr('rgba(0,12,48,.24)');
+  for (let y2 = Math.max(0, ty - 3); y2 <= Math.min(MH - 1, ty + 3); y2++) for (let tx = 0; tx < MW; tx++) if (M[y2][tx] === WATER) {
+    const h = hash(tx + 17, y2 + 31); if (h % 3) continue;
+    const r = 28 + (h >>> 5) % 34, cx = tx * U + U / 2 + (h >>> 9) % 17 - 8, cy = y2 * U + U / 2 + (h >>> 13) % 17 - 8;
+    if (cx + r < rx || cx - r > rx + rw || cy + r < ry || cy - r > ry + U) continue;
+    q.drawImage(h & 0x10000 ? lt : dk, cx - r - rx, cy - r - ry, r * 2, r * 2);
+  }
+};
+const _btLM = buildTerrain;
+buildTerrain = function () {
+  if (!LOWMEM) return _btLM.apply(this, arguments);
+  /* zelfde tekening als voorheen, maar zonder de tweede grote laag (scheelt 4,7 MB piekgeheugen) */
+  const s = Rules.s, M = s.map, U = 32, W = MW * U, H = MH * U, c = mkCv(W, H), x = c.getContext('2d');
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  tileFill(x, mirrorTile(IM.grass1, .12, 32), 64, W, H, 0);
+  const sd = soft(IM.dirt, 56, .25), sg = soft(IM.grass2, 52, .3), sf = soft(IM.forest, 56, .3), sf2 = soft(IM.forest, 46, .3), sm = soft(IM.mount, 76, .3);
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (M[ty][tx] === GRASS) {
+    const h = hash(tx, ty), jx = (h >>> 3) % 11 - 5, jy = (h >>> 6) % 11 - 5;
+    if (h % 9 === 0) x.drawImage(sd, tx * U + U / 2 - 28 + jx, ty * U + U / 2 - 28 + jy); else if (h % 4 === 0) x.drawImage(sg, tx * U + U / 2 - 26 + jx, ty * U + U / 2 - 26 + jy);
+  }
+  const mask = dil => {
+    const lo = mkCv(MW * 4, MH * 4), l = lo.getContext('2d'); l.fillStyle = '#fff';
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (M[ty][tx] === WATER) l.fillRect(tx * 4 - dil, ty * 4 - dil, 4 + 2 * dil, 4 + 2 * dil);
+    const mid = mkCv(MW * 16, MH * 16), m = mid.getContext('2d'); m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high'; m.drawImage(lo, 0, 0, mid.width, mid.height);
+    return mid;
+  };
+  const nearW = (tx, ty) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M[ty + dy] && M[ty + dy][tx + dx] === WATER) return true; return false; };
+  const runs = []; for (let ty = 0; ty < MH; ty++) { let st = -1; for (let tx = 0; tx <= MW; tx++) { const n = tx < MW && nearW(tx, ty); if (n && st < 0) st = tx; else if (!n && st >= 0) { runs.push([st, tx, ty]); st = -1; } } }
+  const tmp = mkCv(W, U), q = tmp.getContext('2d'); q.imageSmoothingEnabled = true;
+  const layer = (fill, m, B) => {
+    for (const [t0, t1, ty] of runs) {
+      const rx = t0 * U, rw = (t1 - t0) * U, ry = ty * U;
+      q.globalCompositeOperation = 'source-over';
+      if (typeof fill === 'string') { q.fillStyle = fill; q.fillRect(0, 0, rw, U); }
+      else for (let x0 = 0; x0 < rw; x0 += 64) { const w = Math.min(64, rw - x0); q.drawImage(fill, 0, ry % 64, w, Math.min(64 - ry % 64, U), x0, 0, w, Math.min(64 - ry % 64, U)); if (64 - ry % 64 < U) q.drawImage(fill, 0, 0, w, U - (64 - ry % 64), x0, 64 - ry % 64, w, U - (64 - ry % 64)); }
+      if (B) blotsRow(q, M, U, rx, ry, rw, ty);
+      q.globalCompositeOperation = 'destination-in'; q.drawImage(m, t0 * 16, ty * 16, (t1 - t0) * 16, 16, 0, 0, rw, U); q.globalCompositeOperation = 'source-over';
+      x.drawImage(tmp, 0, 0, rw, U, rx, ry, rw, U);
+    }
+  };
+  layer('#cdb87a', mask(2)); layer(waterTile(), mask(0), true);
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+    const t = M[ty][tx], h = hash(tx, ty), jx = (h >>> 3) % 9 - 4, jy = (h >>> 6) % 9 - 4, cx = tx * U + U / 2, cy = ty * U + U / 2;
+    if (t === FOREST) { x.drawImage(sf, cx - 28 + jx, cy - 28 + jy); x.drawImage(sf2, cx - 23 - jx + 8, cy - 23 - jy + 6); }
+    else if (t === MOUNT) x.drawImage(sm, cx - 27, cy - 31, 54, 54);
+  }
+  return c;
 };
 /* ================= v111: jouw units doen 25% meer schade aan vijanden ================= */
 const PBOOST = 1.25;
