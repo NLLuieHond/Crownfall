@@ -180,7 +180,15 @@ void plat_volume(int kind, int level) { /* kind 0 = muziek, 1 = effecten; level 
 }
 static void mus_update(void) { if (mus_ok && !mus_run) mus_fill(); } /* alleen zonder aparte draad */
 static void mus_toggle(void) { if (!mus_ok) return; mus_on = !mus_on; ndspChnSetPaused(0, !mus_on); }
-static void mus_exit(void) { if (!mus_ok) return; sfx_exit(); if (mus_th) { mus_run = 0; threadJoin(mus_th, U64_MAX); threadFree(mus_th); mus_th = 0; } ndspChnWaveBufClear(0); ndspExit(); linearFree(mus_pcm); mus_ok = 0; }
+static void mus_exit(void) {
+  if (!mus_ok) return;
+  mus_run = 0; /* eerst de muziekdraad stoppen, daarna pas de rest opruimen */
+  if (mus_th) { threadJoin(mus_th, U64_MAX); threadFree(mus_th); mus_th = 0; }
+  sfx_exit();
+  ndspChnWaveBufClear(0); ndspExit(); linearFree(mus_pcm); mus_pcm = 0; mus_ok = 0;
+  for (int i = 0; i < 2; i++) { if (mus_sv[i].f) { fclose(mus_sv[i].f); mus_sv[i].f = 0; } if (mus_sv[i].buf) { free(mus_sv[i].buf); mus_sv[i].buf = 0; } } /* bestanden dicht vóór romfsExit */
+  mus_f = 0; mus_buf = 0;
+}
 
 
 void plat_init(void) {
